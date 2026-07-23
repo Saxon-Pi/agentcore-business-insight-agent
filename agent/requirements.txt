@@ -1,0 +1,8 @@
+# Agent framework
+strands-agents
+
+# AWS SDK
+boto3
+
+# Environment variables
+python-dotenv
