@@ -7,36 +7,9 @@ import sys
 
 from dotenv import load_dotenv
 from strands import Agent
-from strands.models import BedrockModel
 
-from prompt import get_system_prompt
+from agent_factory import create_agent
 
-DEFAULT_AWS_REGION = "ap-northeast-1"
-DEFAULT_MODEL_ID = "global.anthropic.claude-sonnet-4-6"
-
-def create_agent() -> Agent:
-    """
-    Strands Agent を生成して返却する
-
-    Returns:
-        Agent: 初期化済みの Strands Agent
-    """
-
-    aws_region = os.getenv("AWS_REGION", DEFAULT_AWS_REGION)
-    model_id = os.getenv("BEDROCK_MODEL_ID", DEFAULT_MODEL_ID)
-
-    model = BedrockModel(
-        model_id=model_id,
-        region_name=aws_region,
-        temperature=0.2,
-        max_tokens=2048,
-    )
-
-    return Agent(
-        model=model,
-        system_prompt=get_system_prompt(),
-        callback_handler=None,
-    )
 
 def run_cli(agent: Agent) -> None:
     """
@@ -79,20 +52,13 @@ def run_cli(agent: Agent) -> None:
 
 def main() -> None:
     """
-    アプリケーションのエントリーポイント
+    ローカルCLI版 Agent エントリーポイント
     """
 
     load_dotenv()
 
-    try:
-        agent = create_agent()
-        run_cli(agent)
-    except Exception as error:
-        print(
-            f"Agentの初期化に失敗しました: {error}",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+    agent = create_agent()
+    run_cli(agent)
 
 
 if __name__ == "__main__":
