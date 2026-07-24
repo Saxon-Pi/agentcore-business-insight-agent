@@ -6,3 +6,7 @@ boto3
 
 # Environment variables
 python-dotenv
+
+# Bedrock AgentCore
+
+bedrock-agentcore
