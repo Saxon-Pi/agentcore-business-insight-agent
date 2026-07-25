@@ -10,11 +10,20 @@ from agent_factory import create_agent
 # HTTP で動作する Agent アプリケーションを作成
 app = BedrockAgentCoreApp()
 
+# Runtimeプロセスの起動時に Agent を生成
 agent = create_agent()
 
 @app.entrypoint
 def invoke(payload: dict[str, Any]) -> dict[str, str]:
-    print(payload)
+    """
+    HTTPリクエストを受け取り、Agent の回答を返却する
+
+    Args:
+        payload: HTTPリクエストの JSONペイロード
+
+    Returns:
+        Agent の回答を含むレスポンス
+    """
 
     prompt = payload.get("prompt")
 
@@ -23,10 +32,21 @@ def invoke(payload: dict[str, Any]) -> dict[str, str]:
             "error": "prompt must be a non-empty string"
         }
 
-    response = agent(prompt)
+    response = agent(prompt.strip())
+
+    message_parts: list[str] = []
+
+    # response から Agent の回答 (text) のみを抽出 
+    for item in response.message.get("content", []):
+        text = item.get("text")
+
+        if isinstance(text, str) and text:
+            message_parts.append(text)
+    
+    message = "\n".join(message_parts)
 
     return {
-        "result": response.message
+        "message": message
     }
 
 
