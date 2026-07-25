@@ -1,3 +1,4 @@
+<!-- omit in toc -->
 # AgentCore Business Insight Agent
 
 Amazon Bedrock AgentCore を活用して、  
@@ -8,6 +9,24 @@ AgentCore の各機能を段階的に導入し、以下の内容を理解する�
 - 各機能が、どのような課題を解決するために存在するのか
 - 導入した際に、どのようなメリットがあるのか
 - 本番運用では、どのように活用されているのか
+
+---
+
+<!-- omit in toc -->
+# 目次
+
+- [システムの目的](#システムの目的)
+- [利用予定の AgentCore 機能](#利用予定の-agentcore-機能)
+- [データセット](#データセット)
+- [ドキュメント](#ドキュメント)
+- [開発ロードマップ](#開発ロードマップ)
+  - [Phase 1](#phase-1)
+  - [Phase 2](#phase-2)
+  - [Phase 3](#phase-3)
+  - [Phase 4](#phase-4)
+  - [Phase 5](#phase-5)
+  - [Phase 6](#phase-6)
+- [最終目標](#最終目標)
 
 ---
 
@@ -66,12 +85,27 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 
 ---
 
+# ドキュメント
+
+本リポジトリでは、AgentCore の各機能について、
+実装だけでなく「なぜ必要なのか」「どのような仕組みなのか」を理解することを目的として、
+学習内容をドキュメントとしてまとめている。
+
+| No. | 内容 |
+|------|------|
+| 01 | [AgentCore Runtime を理解する](docs/01_Runtime.md) |
+|  |  |
+
+---
+
 # 開発ロードマップ
 
 ## Phase 1
 
-- AgentCore Runtime
-- 最小構成の AI Agent
+- AgentCore Runtime の理解
+- Runtime アーキテクチャの理解
+- 最小構成の AI Agent 作成
+- ローカル Runtime の動作確認
 
 ## Phase 2
 
