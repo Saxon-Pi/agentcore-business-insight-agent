@@ -1,0 +1,12 @@
+# Agent framework
+strands-agents
+
+# AWS SDK
+boto3
+
+# Environment variables
+python-dotenv
+
+# Bedrock AgentCore
+
+bedrock-agentcore
