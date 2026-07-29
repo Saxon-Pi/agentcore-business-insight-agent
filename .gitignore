@@ -16,3 +16,7 @@ __pycache__/
 
 agentcore/aws-targets.json
 agentcore/.env.local
+agentcore/.cli
+
+# AgentCore cache
+agentcore/.cache/
