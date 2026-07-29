@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 
 .command
+
+agentcore/aws-targets.json
+agentcore/.env.local

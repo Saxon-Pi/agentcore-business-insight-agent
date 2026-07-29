@@ -1,0 +1,8 @@
+[
+  {
+    "name": "default",
+    "description": "Tokyo",
+    "account": "YOUR_ACCOUNT_ID",
+    "region": "ap-northeast-1"
+  }
+]

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.agentcore.aws.dev/v1/agentcore.json",
-  "name": "business-insight-agent",
+  "name": "businessInsightAgent",
   "version": 1,
   "managedBy": "CDK",
   "runtimes": [
