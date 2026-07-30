@@ -17,7 +17,8 @@ AgentCore Runtime を AWS 上へデプロイし、Runtime の内部構成や各�
   - [cdk-stack.ts](#cdk-stackts)
   - [package.json](#packagejson)
 - [6. デプロイ後に作成される AWS リソース](#6-デプロイ後に作成される-aws-リソース)
-- [7. 今回学んだこと](#7-今回学んだこと)
+- [7. Session の仕組み](#7-session-の仕組み)
+- [8. 今回学んだこと](#8-今回学んだこと)
 - [補足](#補足)
   - [各ファイルを利用するコンポーネント](#各ファイルを利用するコンポーネント)
 
@@ -284,7 +285,32 @@ CloudFormation が Runtime のライフサイクルを管理するため、更�
 
 ---
 
-# 7. 今回学んだこと
+# 7. Session の仕組み
+
+AgentCore Runtime は `runtimeSessionId` ごとに会話履歴を管理する
+
+同じ Session ID を指定した場合は過去の会話履歴を引き継ぎ、  
+異なる Session ID を指定した場合は新しい会話として扱われる
+
+以下の検証を実施した
+
+- Session ID = `...9abc`（画面左）
+  - 会話の中でユーザ名を伝える
+  - 後続の質問で名前を回答できる
+
+- Session ID = `...9xyz`（画面中央）
+  - 新しい Session として開始
+  - 名前を知らないため回答できない
+
+- 別ターミナルから Session ID = `...9abc`（画面右）
+  - 同じ Session として扱われる
+  - 名前を回答できる
+
+![セッション検証](./images/02-01_session.png)
+
+---
+
+# 8. 今回学んだこと
 
 AgentCore Runtime は Python アプリケーションを AWS 上で実行するためのマネージド Runtime である
 
@@ -313,7 +339,25 @@ AgentCore を理解する上では、
 - CDK
 - CloudFormation
 
-それぞれの責務を分けて考えることが重要である
+それぞれの役割を分けて考えることが重要である
+
+---
+
+Session はターミナルや CLI プロセスではなく、  
+`runtimeSessionId` によって識別される
+
+そのため、
+
+- 同じ Session ID
+  - 会話履歴を共有する
+- 異なる Session ID
+
+  - 新しい会話として開始される
+
+という動作になる
+
+Web アプリケーションでは、ユーザーごとに Session ID を管理することで、  
+会話履歴を保持したチャット機能を実現できる
 
 ---
 
