@@ -26,6 +26,7 @@ AgentCore Runtime 連携、例外処理、Swagger UI、テスト方針、実装�
 - [17. MVP 完了後の拡張](#17-mvp-完了後の拡張)
 - [18. まとめ](#18-まとめ)
 - [補足（Session の管理構成）](#補足session-の管理構成)
+- [補足（GET と POST は同じ URL で作成できるか？）](#補足get-と-post-は同じ-url-で作成できるか)
 
 ---
 
@@ -751,11 +752,15 @@ status.HTTP_504_GATEWAY_TIMEOUT
 
 ## 14. Swagger UI
 
-FastAPI は OpenAPI 仕様と Swagger UI を自動生成する
+### FastAPI が自動生成する Swagger UI
+FastAPI は OpenAPI Specification に基づいて API ドキュメントを自動生成する  
+ブラウザから各 API を実行できるため、実装・動作確認・仕様共有を効率的に行える
 
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+![APIドキュメント](./images/05-00_api-docs.png)
 
 Swagger UI では以下を確認する
 
@@ -783,6 +788,10 @@ GET /greeting
   "message": "Hello!"
 }
 ```
+
+実行結果：
+
+![GET /greeting](./images/05-01_api-greeting.png)
 
 #### POST
 
@@ -1187,5 +1196,99 @@ FastAPI
 - AgentCore Runtime は AI の会話を管理する
 
 という役割分離が実現できる
+
+---
+
+## 補足（GET と POST は同じ URL で作成できるか？）
+
+REST API では、**HTTP メソッドと URL の組み合わせ** で実行する処理を判定する
+
+例えば、以下のように **同じ URL** に対して GET と POST を定義することができる
+
+```python
+@app.get("/greeting")
+def get_greeting():
+    return {"message": "Hello!"}
+
+
+@app.post("/greeting")
+def post_greeting():
+    return {"message": "Greeting created!"}
+```
+
+この場合、URL はどちらも
+
+```text
+http://127.0.0.1:8000/greeting
+```
+
+となるが、HTTP リクエストに含まれる **HTTP メソッド** によって  
+FastAPI が実行する処理を切り替える
+
+```text
+GET  /greeting  ──▶ @app.get("/greeting")
+POST /greeting  ──▶ @app.post("/greeting")
+```
+
+FastAPI は **「HTTP メソッド + URL」** を見てルーティングを行うため、  
+同じ URL に複数の処理を定義できる
+
+---
+
+### ブラウザのアドレスバーからアクセスするとどうなる？
+
+ブラウザで
+
+```text
+http://127.0.0.1:8000/greeting
+```
+
+と入力すると、ブラウザは **GET リクエスト** を送信する
+
+そのため、
+
+```python
+@app.get("/greeting")
+```
+
+が実行される
+
+一方、
+
+```python
+@app.post("/greeting")
+```
+
+を実行したい場合は、HTTP リクエストのメソッドを **POST** として送信する必要がある
+
+例えば、
+
+- Swagger UI
+- curl
+- Postman
+- JavaScript（fetch API）
+- Python（requests ライブラリ）
+
+などから POST リクエストを送信する
+
+---
+
+### なぜこの設計なのか？
+
+REST API では、  
+**URL は「リソース（対象）」を表し、HTTP メソッドは「そのリソースに対して何をしたいか」を表す**
+
+例えば Session を管理する API では、
+
+| HTTP メソッド | URL | 意味 |
+|--------------|-----|------|
+| GET | `/sessions` | Session 一覧を取得する |
+| POST | `/sessions` | 新しい Session を作成する |
+| PUT | `/sessions/{id}` | Session 全体を更新する |
+| PATCH | `/sessions/{id}` | Session の一部を更新する |
+| DELETE | `/sessions/{id}` | Session を削除する |
+
+このように **同じ URL に対して HTTP メソッドを使い分ける** ことで、  
+役割が明確で分かりやすい REST API を設計できる
 
 ---

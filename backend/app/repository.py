@@ -1,0 +1,25 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from app.models import SessionCreate, SessionResponse
+
+
+class SessionRepository:
+    def __init__(self) -> None:
+        self._sessions: dict[str, SessionResponse] = {}
+
+    def create(self, request: SessionCreate) -> SessionResponse:
+        now = datetime.now(timezone.utc)
+        session_id = str(uuid4())
+
+        session = SessionResponse(
+            session_id=session_id,
+            title=request.title,
+            description=request.description,
+            created_at=now,
+            updated_at=now,
+        )
+
+        self._sessions[session_id] = session
+
+        return session
