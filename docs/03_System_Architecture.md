@@ -1,4 +1,19 @@
+<!-- omit in toc -->
 # 03 System Architecture
+
+- [1. システム概要](#1-システム概要)
+- [2. 設計方針](#2-設計方針)
+- [3. システム構成図](#3-システム構成図)
+- [4. 各コンポーネントの役割](#4-各コンポーネントの役割)
+- [5. API の役割](#5-api-の役割)
+- [6. チャット処理のデータフロー](#6-チャット処理のデータフロー)
+- [7. シーケンス図](#7-シーケンス図)
+- [8. Session 管理](#8-session-管理)
+- [9. MVP の対象範囲](#9-mvp-の対象範囲)
+- [10. 今後の拡張予定](#10-今後の拡張予定)
+- [11. まとめ](#11-まとめ)
+
+---
 
 ## 1. システム概要
 
@@ -46,26 +61,6 @@ flowchart TD
     D --> C
     C -->|Runtime Response| B
     B -->|JSON Response| A
-```
-
-### 構成概要
-
-```text
-Browser / Swagger UI
-        │
-        │ HTTP Request
-        ▼
-FastAPI
-        │
-        │ Runtime Invoke
-        ▼
-AgentCore Runtime
-        │
-        ▼
-AI Agent
-        │
-        ▼
-Claude
 ```
 
 FastAPI は HTTP Request を受け取り、HTTP メソッドとパスに対応する処理へ振り分ける
@@ -381,3 +376,5 @@ FastAPI 自身は会話状態を保持せず、クライアントが Request の
 
 次のドキュメント `04_API_Design.md` では、  
 各 API の Request、Response、Status Code、HTTP メソッドの採用理由を詳細に設計する
+
+---
