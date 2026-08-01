@@ -25,6 +25,7 @@ AgentCore Runtime 連携、例外処理、Swagger UI、テスト方針、実装�
 - [16. 実装順序](#16-実装順序)
 - [17. MVP 完了後の拡張](#17-mvp-完了後の拡張)
 - [18. まとめ](#18-まとめ)
+- [補足（Session の管理構成）](#補足session-の管理構成)
 
 ---
 
@@ -1022,5 +1023,169 @@ agentcore_client.py
 
 この順序により、API 設計、HTTP メソッド、Status Code、冪等性を理解しながら、  
 問題発生時の切り分けも行いやすくなる
+
+---
+
+## 補足（Session の管理構成）
+
+本システムでは、  
+**Session に関する情報を FastAPI と AgentCore Runtime が役割分担して管理する**
+
+### 全体構成
+
+```text
+                 Session ID
+                     │
+                     ▼
+           ┌───────────────────┐
+           │    Client         │
+           ├───────────────────┤
+           │ Session ID を保持  │
+           └─────────┬─────────┘
+                     │
+        HTTP Request │
+                     ▼
+           ┌───────────────────┐
+           │     FastAPI       │
+           └─────────┬─────────┘
+                     │
+      Session CRUD   │
+                     ▼
+      ┌──────────────────────────────┐
+      │ Session Repository           │
+      ├──────────────────────────────┤
+      │ session_id                   │
+      │ title                        │
+      │ description                  │
+      │ created_at                   │
+      │ updated_at                   │
+      └─────────────┬────────────────┘
+                    │ session_id
+                    ▼
+      ┌──────────────────────────────┐
+      │ AgentCore Runtime            │
+      ├──────────────────────────────┤
+      │ Conversation History         │
+      │ Context                      │
+      │ AI Session                   │
+      └──────────────────────────────┘
+```
+
+---
+
+### Client の役割
+
+Client は **Session ID** を保持する
+
+例えば、
+
+```text
+session_id = abc123
+```
+
+を保持しておくことで、
+
+```http
+POST /sessions/abc123/messages
+```
+
+のように、どの Session の会話を継続するかを FastAPI に伝える
+
+Client は会話履歴を管理せず、Session ID の保持と API の呼び出しのみを担当する
+
+---
+
+### Session Repository の役割
+
+Session Repository は、Session に関する**メタデータ**を管理する
+
+```json
+{
+  "session_id": "abc123",
+  "title": "営業相談",
+  "description": "関東エリア",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+
+ここで管理するのは、
+
+- Session ID
+- タイトル
+- 説明
+- 作成日時
+- 更新日時
+
+などの情報であり、**AI との会話内容は保持しない**
+
+Session Repository は、チャット一覧画面のような役割を担う
+
+例えば、
+
+```text
+営業相談
+関東エリア
+```
+
+という一覧を表示し、ユーザーが「どの会話だったか」を判別できるようにする
+
+---
+
+### AgentCore Runtime の役割
+
+AgentCore Runtime は、Session ID ごとの会話履歴を管理する
+
+例えば、
+
+```text
+User:
+今月の売上は？
+
+AI:
+○○円です。
+
+User:
+前年比は？
+```
+
+のような Conversation History を保持している
+
+そのため、
+
+```text
+前年比は？
+```
+
+だけ送信しても、
+
+Runtime は「今月の売上」の続きであることを理解できる
+
+---
+
+### Session ID を中心とした役割分担
+
+Session ID は、FastAPI と AgentCore Runtime を結び付けるキーとなる
+
+```text
+Client
+   │
+   │ session_id
+   ▼
+FastAPI
+   │
+   ├── Session Repository
+   │       └── メタデータ
+   │
+   └── AgentCore Runtime
+           └── 会話履歴
+```
+
+このように役割を分離することで、
+
+- FastAPI は API と Session 情報を管理する
+- AgentCore Runtime は AI の会話を管理する
+
+という役割分離が実現できる
 
 ---
