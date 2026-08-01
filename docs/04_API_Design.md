@@ -25,6 +25,7 @@ FastAPI で構築する AI Agent REST API の仕様を定義する
 - [17. MVP におけるデータ保持](#17-mvp-におけるデータ保持)
 - [18. その他のメソッド（HEAD・OPTIONS・CONNECT・TRACE）](#18-その他のメソッドheadoptionsconnecttrace)
 - [19. まとめ](#19-まとめ)
+- [補足（GET と POST の違いについて）](#補足get-と-post-の違いについて)
 
 ---
 
@@ -599,5 +600,112 @@ DELETE
 各 HTTP メソッドの役割をより正確に説明できる
 
 次のドキュメント `05_FastAPI.md` では、本設計を FastAPI でどのように実装するかを整理する
+
+---
+
+## 補足（GET と POST の違いについて）
+
+GET と POST はどちらもサーバーへ Request を送り、Response を取得する HTTP メソッドである
+
+しかし、目的や設計思想は大きく異なる
+
+| 項目 | GET | POST |
+|------|-----|------|
+| 主な用途 | リソースの取得 | リソースの作成・処理実行 |
+| Safe | Yes | No |
+| Idempotent | Yes | No |
+| Request Body | 基本的に使用しない | 使用する |
+| URL にデータを含める | Yes（Path・Query Parameter） | No（Request Body を利用） |
+| ブックマーク | 可能 | 不可 |
+| キャッシュ | される場合がある | 基本的にされない |
+| AI Agent API | × | ○ |
+
+---
+
+### GET の特徴
+
+GET は、既存リソースを取得するための HTTP メソッドである
+
+```http
+GET /sessions
+```
+
+```http
+GET /sessions/session-001
+```
+
+GET はサーバー上の状態を変更しないため、安全（Safe）かつ冪等（Idempotent）である
+
+また、検索条件などは URL の Query Parameter として表現する
+
+```http
+GET /products?category=book&page=2
+```
+
+---
+
+### POST の特徴
+
+POST は、新しいリソースの作成やサーバー側で何らかの処理を実行するための HTTP メソッドである
+
+```http
+POST /sessions
+```
+
+```http
+POST /sessions/{session_id}/messages
+```
+
+POST では Request Body を利用できるため、複雑なデータを送信しやすい
+
+```json
+{
+  "message": "売上データを分析してください"
+}
+```
+
+また、同じ Request を複数回送信すると新しいリソースが作成されたり、  
+AI Agent の会話履歴が増えたりするため、POST は非冪等である
+
+---
+
+### POST は「安全」ではなく「秘匿」でもない
+
+POST は Request Body を利用するため、送信内容は URL には表示されないが、  
+「POST だから安全」というわけではない
+
+Request Body は API Gateway や Web サーバーのログ、デバッグログなどへ記録される可能性がある
+
+そのため、ユーザー名やパスワードなどの機密情報を送信する場合は、  
+HTTPS により通信を暗号化することが重要である
+
+つまり、
+
+- **GET は URL にデータを含める**
+- **POST は Request Body にデータを含める**
+- **通信内容を保護するのは HTTPS の役割**
+
+という点を理解しておく必要がある
+
+---
+
+### AI Agent API で POST を利用する理由
+
+AI Agent への問い合わせは、単なるデータ取得ではない
+
+- Prompt を送信する
+- AI 推論を実行する
+- 会話履歴が更新される
+- Response が毎回変化する可能性がある
+
+そのため、
+
+```http
+POST /sessions/{session_id}/messages
+```
+
+を採用している
+
+GET は「既存リソースの取得」、POST は「処理を実行する」という役割の違いを意識して設計している
 
 ---
