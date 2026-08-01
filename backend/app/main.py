@@ -15,7 +15,7 @@ AI Business Insight Agent の FastAPI エントリーポイント
 
 from fastapi import FastAPI, Response, status
 
-from app.models import SessionCreate, SessionResponse
+from app.models import SessionCreate, SessionResponse, SessionListResponse
 from app.repository import SessionRepository
 
 # /docs を自動生成
@@ -26,10 +26,12 @@ app = FastAPI(
 
 repository = SessionRepository()
 
+# API の疎通確認用メッセージを取得する
 @app.get("/greeting")
 def greeting() -> dict[str, str]:
     return {"message": "Hello!"}
 
+# Session を新規作成する
 @app.post(
     "/sessions",
     # この API の Responseを SessionResponse の形として扱う
@@ -50,3 +52,17 @@ def create_session(
     response.headers["Location"] = f"/sessions/{session.session_id}"
 
     return session
+
+# Session 一覧を取得する
+@app.get(
+    "/sessions",
+    response_model=SessionListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_sessions() -> SessionListResponse:
+    sessions = repository.list()
+
+    return SessionListResponse(
+        items=sessions,
+        count=len(sessions),
+    )

@@ -19,3 +19,8 @@ class SessionResponse(BaseModel):
     description: str     # Session 概要
     created_at: datetime # 作成日
     updated_at: datetime # 更新日
+
+# GET /sessions の Response 用
+class SessionListResponse(BaseModel):
+    items: list[SessionResponse] # 全 Session の一覧
+    count: int                   # 件数

@@ -6,8 +6,10 @@ from app.models import SessionCreate, SessionResponse
 
 class SessionRepository:
     def __init__(self) -> None:
+        # key: session_id (str), value: SessionResponse オブジェクト
         self._sessions: dict[str, SessionResponse] = {}
 
+    # Session を作成
     def create(self, request: SessionCreate) -> SessionResponse:
         now = datetime.now(timezone.utc)
         session_id = str(uuid4())
@@ -23,3 +25,7 @@ class SessionRepository:
         self._sessions[session_id] = session
 
         return session
+    
+    # 全 Session を取得
+    def list(self) -> list[SessionResponse]:
+        return list(self._sessions.values())
