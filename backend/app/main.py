@@ -1,0 +1,158 @@
+"""
+AI Business Insight Agent の FastAPI エントリーポイント
+本アプリケーションは、AI Agent と連携するための REST API を提供する
+
+主な役割
+- REST API エンドポイントの公開
+- Pydantic による Request / Response の検証
+- Session Repository を利用したセッションメタデータ管理
+- AgentCore Runtime との連携（今後実装）
+
+現在のエンドポイント
+- GET  /greeting : 動作確認用 API
+- POST /sessions : Session 作成 API（実装予定）
+"""
+
+from fastapi import FastAPI, Response, status, HTTPException
+
+from app.repository import SessionRepository
+from app.models import (
+    SessionCreate,
+    SessionListResponse,
+    SessionReplace,
+    SessionResponse,
+    SessionUpdate,
+)
+
+# /docs を自動生成
+app = FastAPI(
+    title="AI Business Insight Agent API",
+    version="0.1.0",
+)
+
+repository = SessionRepository()
+
+# API の疎通確認用メッセージを取得する
+@app.get("/greeting")
+def greeting() -> dict[str, str]:
+    return {"message": "Hello!"}
+
+# Session を新規作成する
+@app.post(
+    "/sessions",
+    # この API の Responseを SessionResponse の形として扱う
+    response_model=SessionResponse,
+    # 正常時に返す HTTP Status Code
+    status_code=status.HTTP_201_CREATED,
+)
+def create_session(
+    # クライアントから送られた Request Body を型に合わせて取得
+    request: SessionCreate,
+    # FastAPI が最終的に返す HTTP Response そのものを操作するための引数
+    response: Response,
+) -> SessionResponse:
+    session = repository.create(request)
+
+    # Header に ocation: /sessions/abc123 を追加
+    # （Location Header に作成したリソースの URI を設定）
+    response.headers["Location"] = f"/sessions/{session.session_id}"
+
+    return session
+
+# Session 一覧を取得する
+@app.get(
+    "/sessions",
+    response_model=SessionListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_sessions() -> SessionListResponse:
+    sessions = repository.list()
+
+    return SessionListResponse(
+        items=sessions,
+        count=len(sessions),
+    )
+
+# 特定の Session ID の Session を取得する
+@app.get(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_session(session_id: str) -> SessionResponse:
+    session = repository.get(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session
+
+# 特定の Session ID の Session の内容 (title/description) を置換する
+@app.put(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def replace_session(
+    session_id: str,
+    request: SessionReplace,
+) -> SessionResponse:
+    session = repository.replace(
+        session_id=session_id,
+        request=request,
+    )
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session
+
+# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換する
+@app.patch(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_session(
+    session_id: str,
+    request: SessionUpdate,
+) -> SessionResponse:
+    # リクエストの Body が空白の場合は更新しない
+    if request.title is None and request.description is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one field must be provided",
+        )
+
+    session = repository.update(
+        session_id=session_id,
+        request=request,
+    )
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session
+
+# 特定の Session ID の Session を削除する
+@app.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_session(session_id: str) -> None:
+    deleted = repository.delete(session_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
