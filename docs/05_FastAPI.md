@@ -21,10 +21,11 @@ AgentCore Runtime 連携、例外処理、Swagger UI、テスト方針、実装�
 - [12. Session ID の受け渡し](#12-session-id-の受け渡し)
 - [13. 例外処理と Status Code](#13-例外処理と-status-code)
 - [14. Swagger UI](#14-swagger-ui)
-- [15. テスト方針](#15-テスト方針)
-- [16. 実装順序](#16-実装順序)
-- [17. MVP 完了後の拡張](#17-mvp-完了後の拡張)
-- [18. まとめ](#18-まとめ)
+- [15. REST API 動作確認結果](#15-rest-api-動作確認結果)
+- [16. テスト方針](#16-テスト方針)
+- [17. 実装順序](#17-実装順序)
+- [18. MVP 完了後の拡張](#18-mvp-完了後の拡張)
+- [19. まとめ](#19-まとめ)
 - [補足（Session の管理構成）](#補足session-の管理構成)
 - [補足（GET と POST は同じ URL で作成できるか？）](#補足get-と-post-は同じ-url-で作成できるか)
 
@@ -773,15 +774,11 @@ Swagger UI では以下を確認する
 - 入力検証エラー
 - AgentCore Runtime の応答
 
-### 確認例
+## 15. REST API 動作確認結果
 
-#### GET
+### 15.1 GET /greeting
 
-```text
-GET /greeting
-```
-
-期待結果：
+#### 期待結果
 
 ```json
 {
@@ -789,72 +786,132 @@ GET /greeting
 }
 ```
 
-実行結果：
+#### 実行結果
 
 ![GET /greeting](./images/05-01_api-greeting.png)
 
-#### POST
+### 15.2 POST /sessions
 
-```text
-POST /sessions
-```
-
-期待結果：
+#### 期待結果
 
 - `201 Created`
 - Session ID が生成される
 - `Location` Header が返る
 
-実行結果：
+#### 実行結果
 
 Session 作成（1回目）
+
 ![POST /sessions 1](./images/05-02_api-post-sessions-01.png)
 
+`Location` Header が返却されることを確認
+
+![Location Header](./images/05-02-1_location-header.png)
+
 Session 作成（2回目）
+
 ![POST /sessions 2](./images/05-03_api-post-sessions-02.png)
 
+### 15.3 GET /sessions
+
+#### 期待結果
+
+- `200 OK`
+- Session 一覧が返る
+- `count` に件数が入る
+
+#### 実行結果
+
 Session 一覧取得
+
 ![GET /sessions](./images/05-04_api-get-sessions.png)
 
+### 15.4 GET /sessions/{session_id}
+
+#### 期待結果
+
+- `200 OK`
+- 指定した Session が返る
+- 存在しない場合は `404 Not Found` 
+
+#### 実行結果
+
 Session ID から特定のセッションを取得
-![GET /sessions](./images/05-05_api-get-session.png)
 
-#### PUT
+![GET /sessions/{session_id}](./images/05-05_api-get-session.png)
 
-期待結果：
+Session ID が存在しない場合は `404 Not Found`
+
+![404 Not Found](./images/05-05-1_404-not-found.png)
+
+### 15.5 PUT /sessions/{session_id}
+
+#### 期待結果
 
 - `title` と `description` を全置換する
-- 項目不足時は `422`
+- 項目不足時は `422 Unprocessable Content`
+- 存在しない Session ID は `404 Not Found` 
 
-#### PATCH
+#### 実行結果
 
-期待結果：
+Session 置換
+
+![PUT /sessions/{session_id}](./images/05-06_api-replace-session.png)
+
+項目不足時は `422 Unprocessable Content`
+
+![PUT /sessions/{session_id}](./images/05-06-1_422-unprocessable-entity.png)
+
+### 15.6 PATCH /sessions/{session_id}
+
+#### 期待結果
 
 - 指定項目だけ更新する
-- 更新項目未指定時は `400`
+- 更新項目未指定時は `400 Bad Request`
+- 存在しない Session ID は `404 Not Found`
 
-#### DELETE
+#### 実行結果
 
-期待結果：
+Session 更新
+
+![PATCH /sessions/{session_id}](./images/05-07_api-update-session.png)
+
+更新項目未指定時は `400 Bad Request`
+
+![PATCH /sessions/{session_id}](./images/05-07-1_bad-request.png)
+
+### 15.7 DELETE /sessions/{session_id}
+
+#### 期待結果
 
 - `204 No Content`
-- 再取得時は `404`
+- 削除後に再取得すると `404 Not Found`
 
-#### AgentCore Runtime
+#### 実行結果
 
-```text
-POST /sessions/{session_id}/messages
-```
+Session 削除
 
-期待結果：
+![DELETE /sessions/{session_id}](./images/05-08_api-delete-session.png)
+
+削除後の一覧確認
+
+![GET /sessions](./images/05-09_api-get-sessions.png)
+
+### 15.8 POST /sessions/{session_id}/messages
+
+#### 期待結果
 
 - AI Agent の回答が返る
 - 同じ Session ID で会話が継続する
 - 異なる Session ID では会話が分離される
 
+#### 実行結果
+
+AgentCore Runtime 連携後に追加する
+
 ---
 
-## 15. テスト方針
+## 16. テスト方針
 
 FastAPI の `TestClient` を利用して API をテストする
 
@@ -916,7 +973,7 @@ Integration Test
 
 ---
 
-## 16. 実装順序
+## 17. 実装順序
 
 期限内に確実に完成させるため、以下の順序で実装する
 
@@ -977,7 +1034,7 @@ Integration Test
 
 ---
 
-## 17. MVP 完了後の拡張
+## 18. MVP 完了後の拡張
 
 ### React
 
@@ -1005,7 +1062,7 @@ S3、Glue、Athena、Redshift と連携し、自然言語で販売データを�
 
 ---
 
-## 18. まとめ
+## 19. まとめ
 
 FastAPI は、HTTP Request を受信し、  
 メソッドとパスに対応する処理を実行する API レイヤーとして利用する
