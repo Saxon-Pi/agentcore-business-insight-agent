@@ -15,8 +15,13 @@ AI Business Insight Agent の FastAPI エントリーポイント
 
 from fastapi import FastAPI, Response, status, HTTPException
 
-from app.models import SessionCreate, SessionResponse, SessionListResponse
 from app.repository import SessionRepository
+from app.models import (
+    SessionCreate,
+    SessionListResponse,
+    SessionReplace,
+    SessionResponse,
+)
 
 # /docs を自動生成
 app = FastAPI(
@@ -75,6 +80,29 @@ def list_sessions() -> SessionListResponse:
 )
 def get_session(session_id: str) -> SessionResponse:
     session = repository.get(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session
+
+# 特定の Session ID の Session の内容 (title/description) を置換する
+@app.put(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def replace_session(
+    session_id: str,
+    request: SessionReplace,
+) -> SessionResponse:
+    session = repository.replace(
+        session_id=session_id,
+        request=request,
+    )
 
     if session is None:
         raise HTTPException(

@@ -24,3 +24,8 @@ class SessionResponse(BaseModel):
 class SessionListResponse(BaseModel):
     items: list[SessionResponse] # 全 Session の一覧
     count: int                   # 件数
+
+# PUT /sessions/{session_id} 用
+class SessionReplace(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(max_length=500)
