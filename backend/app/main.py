@@ -13,6 +13,13 @@ AI Business Insight Agent の FastAPI エントリーポイント
 - POST /sessions : Session 作成 API（実装予定）
 """
 
+from app.config import (
+    AGENTCORE_RUNTIME_ARN,
+    AWS_REGION,
+)
+
+from app.agentcore_client import AgentCoreClient
+
 from fastapi import FastAPI, Response, status, HTTPException
 
 from app.repository import SessionRepository
@@ -22,6 +29,11 @@ from app.models import (
     SessionReplace,
     SessionResponse,
     SessionUpdate,
+)
+
+agentcore_client = AgentCoreClient(
+    runtime_arn=AGENTCORE_RUNTIME_ARN,
+    region_name=AWS_REGION,
 )
 
 # /docs を自動生成
@@ -113,7 +125,7 @@ def replace_session(
 
     return session
 
-# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換する
+# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を更新する
 @app.patch(
     "/sessions/{session_id}",
     response_model=SessionResponse,

@@ -9,13 +9,14 @@ from app.models import (
     SessionUpdate,
 )
 
+
 class SessionRepository:
     def __init__(self) -> None:
         # key: session_id (str), value: SessionResponse オブジェクト
         self._sessions: dict[str, SessionResponse] = {}
 
-    # Session を作成
     def create(self, request: SessionCreate) -> SessionResponse:
+        """Session を作成"""
         now = datetime.now(timezone.utc)
         session_id = str(uuid4())
 
@@ -31,20 +32,20 @@ class SessionRepository:
 
         return session
     
-    # 全 Session を取得
     def list(self) -> list[SessionResponse]:
+        """全 Session を取得"""
         return list(self._sessions.values())
     
-    # 特定の Session ID の Session を取得
     def get(self, session_id: str) -> SessionResponse | None:
+        """特定の Session ID の Session を取得"""
         return self._sessions.get(session_id)
     
-    # 特定の Session ID の Session の内容 (title/description) を置換
     def replace(
         self,
         session_id: str,
         request: SessionReplace,
     ) -> SessionResponse | None:
+        """特定の Session ID の Session の内容 (title/description) を置換"""
         current_session = self._sessions.get(session_id)
 
         if current_session is None:
@@ -62,12 +63,12 @@ class SessionRepository:
 
         return replaced_session
 
-    # 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換
     def update(
         self,
         session_id: str,
         request: SessionUpdate,
     ) -> SessionResponse | None:
+        """特定の Session ID の Session の内容 (title/descriptionのいずれか) を更新"""
         current_session = self._sessions.get(session_id)
 
         if current_session is None:
@@ -93,8 +94,8 @@ class SessionRepository:
 
         return updated_session
 
-    # 特定の Session ID の Session を削除
     def delete(self, session_id: str) -> bool:
+        """特定の Session ID の Session を削除"""
         if session_id not in self._sessions:
             return False
 
