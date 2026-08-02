@@ -21,6 +21,7 @@ from app.models import (
     SessionListResponse,
     SessionReplace,
     SessionResponse,
+    SessionUpdate,
 )
 
 # /docs を自動生成
@@ -100,6 +101,36 @@ def replace_session(
     request: SessionReplace,
 ) -> SessionResponse:
     session = repository.replace(
+        session_id=session_id,
+        request=request,
+    )
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session
+
+# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換する
+@app.patch(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_session(
+    session_id: str,
+    request: SessionUpdate,
+) -> SessionResponse:
+    # リクエストの Body が空白の場合は更新しない
+    if request.title is None and request.description is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one field must be provided",
+        )
+
+    session = repository.update(
         session_id=session_id,
         request=request,
     )

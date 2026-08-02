@@ -1,8 +1,13 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from app.models import SessionCreate, SessionResponse, SessionReplace
-
+from app.models import (
+    SessionCreate,
+    SessionListResponse,
+    SessionReplace,
+    SessionResponse,
+    SessionUpdate,
+)
 
 class SessionRepository:
     def __init__(self) -> None:
@@ -56,3 +61,34 @@ class SessionRepository:
         self._sessions[session_id] = replaced_session
 
         return replaced_session
+
+    # 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換
+    def update(
+        self,
+        session_id: str,
+        request: SessionUpdate,
+    ) -> SessionResponse | None:
+        current_session = self._sessions.get(session_id)
+
+        if current_session is None:
+            return None
+
+        updated_session = SessionResponse(
+            session_id=current_session.session_id,
+            title=(
+                request.title
+                if request.title is not None
+                else current_session.title
+            ),
+            description=(
+                request.description
+                if request.description is not None
+                else current_session.description
+            ),
+            created_at=current_session.created_at,
+            updated_at=datetime.now(timezone.utc),
+        )
+
+        self._sessions[session_id] = updated_session
+
+        return updated_session
