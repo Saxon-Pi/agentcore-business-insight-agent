@@ -4,6 +4,9 @@
 Amazon Bedrock AgentCore を活用して、  
 **スタースキーマ化された販売データを自然言語で分析する AI データ分析 Agent** を構築する
 
+また、FastAPI による REST API や将来の Web フロントエンドを実装し、  
+**AgentCore を組み込んだ AI Web アプリケーションを設計・開発・運用できること**を目指す
+
 AgentCore の各機能を段階的に導入し、以下の内容を理解することを目的とする  
 
 - 各機能が、どのような課題を解決するために存在するのか
@@ -20,12 +23,13 @@ AgentCore の各機能を段階的に導入し、以下の内容を理解する�
 - [データセット](#データセット)
 - [ドキュメント](#ドキュメント)
 - [開発ロードマップ](#開発ロードマップ)
-  - [Phase 1](#phase-1)
-  - [Phase 2](#phase-2)
-  - [Phase 3](#phase-3)
-  - [Phase 4](#phase-4)
-  - [Phase 5](#phase-5)
-  - [Phase 6](#phase-6)
+  - [Phase 1：AgentCore Runtime](#phase-1agentcore-runtime)
+  - [Phase 2：FastAPI REST API](#phase-2fastapi-rest-api)
+  - [Phase 3：FastAPI × AgentCore Runtime](#phase-3fastapi--agentcore-runtime)
+  - [Phase 4：AgentCore Gateway・分析 Tool](#phase-4agentcore-gateway分析-tool)
+  - [Phase 5：Memory・認証・認可](#phase-5memory認証認可)
+  - [Phase 6：分析・可視化](#phase-6分析可視化)
+  - [Phase 7：運用・品質改善](#phase-7運用品質改善)
 - [最終目標](#最終目標)
 
 ---
@@ -87,55 +91,79 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 
 # ドキュメント
 
-本リポジトリでは、AgentCore の各機能について、
-実装だけでなく「なぜ必要なのか」「どのような仕組みなのか」を理解することを目的として、
-学習内容をドキュメントとしてまとめている。
+本リポジトリでは、AgentCore の各機能や AI Web アプリケーションの構成について、
+実装手順だけでなく「なぜ必要なのか」「どのような仕組みなのか」を理解することを目的として、
+設計・実装・検証内容をドキュメントとしてまとめている。
 
-| No. | 内容 |
-|------|------|
-| 01 | [AgentCore Runtime を理解する](docs/01_Runtime.md) |
-|  |  |
+| No. | ドキュメント | 内容 |
+|---:|---|---|
+| 00 | [システム全体像](docs/00_system_overview.md) | 最終的に構築する Business Insight Agent の目的と全体構成 |
+| 01 | [AgentCore Runtime](docs/01_Runtime.md) | AgentCore Runtime の役割、特徴、アーキテクチャ |
+| 02 | [AgentCore Runtime のデプロイ](docs/02_Runtime_Deploy.md) | Runtime のデプロイ構成、各ファイルの役割、Session ID の検証 |
+| 03 | [システムアーキテクチャ](docs/03_System_Architecture.md) | FastAPI、Session Repository、AgentCore Runtime の役割とデータフロー |
+| 04 | [REST API 設計](docs/04_API_Design.md) | HTTP メソッド、Request / Response、Status Code、安全性、冪等性 |
+| 05 | [FastAPI](docs/05_FastAPI.md) | FastAPI による Session CRUD API の実装と Swagger UI による動作確認 |
 
 ---
 
 # 開発ロードマップ
 
-## Phase 1
+## Phase 1：AgentCore Runtime
 
-- AgentCore Runtime の理解
-- Runtime アーキテクチャの理解
-- 最小構成の AI Agent 作成
-- ローカル Runtime の動作確認
+- [x] AgentCore Runtime の役割を理解する
+- [x] Runtime のアーキテクチャを理解する
+- [x] 最小構成の AI Agent を作成する
+- [x] Runtime を AWS にデプロイする
+- [x] Runtime を Invoke する
+- [x] Session ID を利用した継続会話を確認する
 
-## Phase 2
+## Phase 2：FastAPI REST API
 
-- AgentCore Gateway
-- Athena 分析 Tool
-- MCP の理解
+- [x] システム構成を設計する
+- [x] REST API を設計する
+- [x] FastAPI のローカル開発環境を構築する
+- [x] Session Repository を実装する
+- [x] Session CRUD API を実装する
+- [x] GET / POST / PUT / PATCH / DELETE の使い分けを検証する
+- [x] Swagger UI から正常系・異常系を確認する
+- [x] API の安全性・冪等性を整理する
 
-## Phase 3
+## Phase 3：FastAPI × AgentCore Runtime
 
-- AgentCore Memory
-- 継続会話
-- ユーザーごとの分析設定
+- [ ] AgentCore Runtime を呼び出す Client を実装する
+- [ ] `POST /sessions/{session_id}/messages` を実装する
+- [ ] FastAPI から AI Agent の回答を取得する
+- [ ] 同じ Session ID による継続会話を確認する
+- [ ] 異なる Session ID による会話の分離を確認する
+- [ ] AgentCore Runtime 呼び出し時の例外処理を実装する
 
-## Phase 4
+## Phase 4：AgentCore Gateway・分析 Tool
 
-- Identity
-- Policy
-- 安全なデータアクセス
+- [ ] AgentCore Gateway を導入する
+- [ ] MCP の仕組みを理解する
+- [ ] Athena 分析 Tool を実装する
+- [ ] AI Agent から販売データを取得する
 
-## Phase 5
+## Phase 5：Memory・認証・認可
 
-- Code Interpreter
-- グラフ生成
-- データ可視化
+- [ ] AgentCore Memory を導入する
+- [ ] ユーザーごとの分析設定を保持する
+- [ ] Identity を導入する
+- [ ] Policy により利用可能な Tool と操作を制御する
 
-## Phase 6
+## Phase 6：分析・可視化
 
-- Observability
-- Evaluations
-- Agent の品質改善
+- [ ] Code Interpreter を導入する
+- [ ] データ集計を実行する
+- [ ] グラフを生成する
+- [ ] 分析結果を可視化する
+
+## Phase 7：運用・品質改善
+
+- [ ] Observability を導入する
+- [ ] Agent の実行状況と推論過程を可視化する
+- [ ] Evaluations を導入する
+- [ ] Agent の品質を継続的に評価・改善する
 
 ---
 
