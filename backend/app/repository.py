@@ -29,3 +29,7 @@ class SessionRepository:
     # 全 Session を取得
     def list(self) -> list[SessionResponse]:
         return list(self._sessions.values())
+    
+    # 特定の Session ID の Session を取得
+    def get(self, session_id: str) -> SessionResponse | None:
+        return self._sessions.get(session_id)

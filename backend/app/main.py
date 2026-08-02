@@ -13,7 +13,7 @@ AI Business Insight Agent の FastAPI エントリーポイント
 - POST /sessions : Session 作成 API（実装予定）
 """
 
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Response, status, HTTPException
 
 from app.models import SessionCreate, SessionResponse, SessionListResponse
 from app.repository import SessionRepository
@@ -66,3 +66,20 @@ def list_sessions() -> SessionListResponse:
         items=sessions,
         count=len(sessions),
     )
+
+# 特定の Session ID の Session を取得する
+@app.get(
+    "/sessions/{session_id}",
+    response_model=SessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_session(session_id: str) -> SessionResponse:
+    session = repository.get(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    return session

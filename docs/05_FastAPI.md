@@ -805,6 +805,20 @@ POST /sessions
 - Session ID が生成される
 - `Location` Header が返る
 
+実行結果：
+
+Session 作成（1回目）
+![POST /sessions 1](./images/05-02_api-post-sessions-01.png)
+
+Session 作成（2回目）
+![POST /sessions 2](./images/05-03_api-post-sessions-02.png)
+
+Session 一覧取得
+![GET /sessions](./images/05-04_api-get-sessions.png)
+
+Session ID から特定のセッションを取得
+![GET /sessions](./images/05-05_api-get-session.png)
+
 #### PUT
 
 期待結果：
