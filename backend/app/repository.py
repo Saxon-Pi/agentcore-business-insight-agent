@@ -92,3 +92,12 @@ class SessionRepository:
         self._sessions[session_id] = updated_session
 
         return updated_session
+
+    # 特定の Session ID の Session を削除
+    def delete(self, session_id: str) -> bool:
+        if session_id not in self._sessions:
+            return False
+
+        del self._sessions[session_id]
+
+        return True

@@ -142,3 +142,17 @@ def update_session(
         )
 
     return session
+
+# 特定の Session ID の Session を削除する
+@app.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_session(session_id: str) -> None:
+    deleted = repository.delete(session_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
