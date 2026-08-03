@@ -2,15 +2,38 @@
 AI Business Insight Agent の FastAPI エントリーポイント
 本アプリケーションは、AI Agent と連携するための REST API を提供する
 
-主な役割
+主な役割:
 - REST API エンドポイントの公開
 - Pydantic による Request / Response の検証
 - Session Repository を利用したセッションメタデータ管理
-- AgentCore Runtime との連携（今後実装）
+- AgentCore Runtime との連携
+- Session ID を利用した継続会話の実現
 
-現在のエンドポイント
-- GET  /greeting : 動作確認用 API
-- POST /sessions : Session 作成 API（実装予定）
+現在のエンドポイント:
+- GET    /greeting
+    動作確認用 API
+
+- POST   /sessions
+    Session を新規作成する
+
+- GET    /sessions
+    Session 一覧を取得する
+
+- GET    /sessions/{session_id}
+    Session を取得する
+
+- PUT    /sessions/{session_id}
+    Session を全置換する
+
+- PATCH  /sessions/{session_id}
+    Session を部分更新する
+
+- DELETE /sessions/{session_id}
+    Session を削除する
+
+- POST   /sessions/{session_id}/messages
+    AgentCore Runtime と連携し、
+    Session を利用した継続会話を行う
 """
 
 from fastapi import FastAPI, Response, status, HTTPException
