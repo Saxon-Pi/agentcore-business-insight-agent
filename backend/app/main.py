@@ -13,23 +13,32 @@ AI Business Insight Agent の FastAPI エントリーポイント
 - POST /sessions : Session 作成 API（実装予定）
 """
 
+from fastapi import FastAPI, Response, status, HTTPException
+
 from app.config import (
     AGENTCORE_RUNTIME_ARN,
     AWS_REGION,
 )
 
-from app.agentcore_client import AgentCoreClient
-
-from fastapi import FastAPI, Response, status, HTTPException
+from app.agentcore_client import (
+    AgentCoreClient,
+    AgentCoreInvocationError,
+)
 
 from app.repository import SessionRepository
+
 from app.models import (
+    MessageCreate,
+    MessageResponse,
     SessionCreate,
     SessionListResponse,
     SessionReplace,
     SessionResponse,
     SessionUpdate,
 )
+
+
+repository = SessionRepository()
 
 agentcore_client = AgentCoreClient(
     runtime_arn=AGENTCORE_RUNTIME_ARN,
@@ -41,8 +50,6 @@ app = FastAPI(
     title="AI Business Insight Agent API",
     version="0.1.0",
 )
-
-repository = SessionRepository()
 
 # API の疎通確認用メッセージを取得する
 @app.get("/greeting")
@@ -168,3 +175,39 @@ def delete_session(session_id: str) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
+
+# 特定の Session に Message を追加し、AI Agent の回答を取得する
+@app.post(
+    "/sessions/{session_id}/messages",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+)
+def create_message(
+    session_id: str,
+    request: MessageCreate,
+) -> MessageResponse:
+    # FastAPI が管理する Session の存在確認
+    session = repository.get(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    try:
+        answer = agentcore_client.invoke(
+            session_id=session_id,
+            message=request.message,
+        )
+    except AgentCoreInvocationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AgentCore Runtime invocation failed",
+        ) from error
+
+    return MessageResponse(
+        session_id=session_id,
+        message=request.message,
+        answer=answer,
+    )

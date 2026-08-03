@@ -1,3 +1,7 @@
+"""
+アプリケーションの設定値を管理する
+"""
+
 from dotenv import load_dotenv
 import os
 
