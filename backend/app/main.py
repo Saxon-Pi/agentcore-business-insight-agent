@@ -2,21 +2,57 @@
 AI Business Insight Agent の FastAPI エントリーポイント
 本アプリケーションは、AI Agent と連携するための REST API を提供する
 
-主な役割
+主な役割:
 - REST API エンドポイントの公開
 - Pydantic による Request / Response の検証
 - Session Repository を利用したセッションメタデータ管理
-- AgentCore Runtime との連携（今後実装）
+- AgentCore Runtime との連携
+- Session ID を利用した継続会話の実現
 
-現在のエンドポイント
-- GET  /greeting : 動作確認用 API
-- POST /sessions : Session 作成 API（実装予定）
+現在のエンドポイント:
+- GET    /greeting
+    動作確認用 API
+
+- POST   /sessions
+    Session を新規作成する
+
+- GET    /sessions
+    Session 一覧を取得する
+
+- GET    /sessions/{session_id}
+    Session を取得する
+
+- PUT    /sessions/{session_id}
+    Session を全置換する
+
+- PATCH  /sessions/{session_id}
+    Session を部分更新する
+
+- DELETE /sessions/{session_id}
+    Session を削除する
+
+- POST   /sessions/{session_id}/messages
+    AgentCore Runtime と連携し、
+    Session を利用した継続会話を行う
 """
 
 from fastapi import FastAPI, Response, status, HTTPException
 
+from app.config import (
+    AGENTCORE_RUNTIME_ARN,
+    AWS_REGION,
+)
+
+from app.agentcore_client import (
+    AgentCoreClient,
+    AgentCoreInvocationError,
+)
+
 from app.repository import SessionRepository
+
 from app.models import (
+    MessageCreate,
+    MessageResponse,
     SessionCreate,
     SessionListResponse,
     SessionReplace,
@@ -24,13 +60,19 @@ from app.models import (
     SessionUpdate,
 )
 
+
+repository = SessionRepository()
+
+agentcore_client = AgentCoreClient(
+    runtime_arn=AGENTCORE_RUNTIME_ARN,
+    region_name=AWS_REGION,
+)
+
 # /docs を自動生成
 app = FastAPI(
     title="AI Business Insight Agent API",
     version="0.1.0",
 )
-
-repository = SessionRepository()
 
 # API の疎通確認用メッセージを取得する
 @app.get("/greeting")
@@ -113,7 +155,7 @@ def replace_session(
 
     return session
 
-# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を置換する
+# 特定の Session ID の Session の内容 (title/descriptionのいずれか) を更新する
 @app.patch(
     "/sessions/{session_id}",
     response_model=SessionResponse,
@@ -156,3 +198,39 @@ def delete_session(session_id: str) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found",
         )
+
+# 特定の Session に Message を追加し、AI Agent の回答を取得する
+@app.post(
+    "/sessions/{session_id}/messages",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+)
+def create_message(
+    session_id: str,
+    request: MessageCreate,
+) -> MessageResponse:
+    # FastAPI が管理する Session の存在確認
+    session = repository.get(session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    try:
+        answer = agentcore_client.invoke(
+            session_id=session_id,
+            message=request.message,
+        )
+    except AgentCoreInvocationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="AgentCore Runtime invocation failed",
+        ) from error
+
+    return MessageResponse(
+        session_id=session_id,
+        message=request.message,
+        answer=answer,
+    )

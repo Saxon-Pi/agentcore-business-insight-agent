@@ -1,6 +1,15 @@
 <!-- omit in toc -->
 # AgentCore Business Insight Agent
 
+> **現在の進捗（2026/08）**
+>
+> ✅ AgentCore Runtime  
+> ✅ FastAPI REST API  
+> ✅ FastAPI × AgentCore Runtime  
+> ⏳ AgentCore Gateway（次回実装予定）  
+
+---
+
 Amazon Bedrock AgentCore を活用して、  
 **スタースキーマ化された販売データを自然言語で分析する AI データ分析 Agent** を構築する
 
@@ -54,6 +63,15 @@ AI Agent がデータを分析し、経営インサイトを返すシステム�
 Amazon Bedrock AgentCore の主要機能を一通り活用し、  
 **本番運用を意識した AI Agent** の開発を目指す
 
+さらに、AI Agent を動かすだけではなく、
+
+- REST API
+- Session 管理
+- AgentCore Runtime
+- 将来的な Web フロントエンド連携
+
+まで含めた AI Web アプリケーションのバックエンド設計も段階的に学習する
+
 ---
 
 # 利用予定の AgentCore 機能
@@ -103,6 +121,7 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 | 03 | [システムアーキテクチャ](docs/03_System_Architecture.md) | FastAPI、Session Repository、AgentCore Runtime の役割とデータフロー |
 | 04 | [REST API 設計](docs/04_API_Design.md) | HTTP メソッド、Request / Response、Status Code、安全性、冪等性 |
 | 05 | [FastAPI](docs/05_FastAPI.md) | FastAPI による Session CRUD API の実装と Swagger UI による動作確認 |
+| 06 | [FastAPI × AgentCore Runtime](docs/06_AgentCore_Integration.md) | AgentCore Runtime との連携、継続会話、セッション分離、例外処理 |
 
 ---
 
@@ -130,12 +149,12 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 
 ## Phase 3：FastAPI × AgentCore Runtime
 
-- [ ] AgentCore Runtime を呼び出す Client を実装する
-- [ ] `POST /sessions/{session_id}/messages` を実装する
-- [ ] FastAPI から AI Agent の回答を取得する
-- [ ] 同じ Session ID による継続会話を確認する
-- [ ] 異なる Session ID による会話の分離を確認する
-- [ ] AgentCore Runtime 呼び出し時の例外処理を実装する
+- [x] AgentCore Runtime を呼び出す Client を実装する
+- [x] `POST /sessions/{session_id}/messages` を実装する
+- [x] FastAPI から AI Agent の回答を取得する
+- [x] 同じ Session ID による継続会話を確認する
+- [x] 異なる Session ID による会話の分離を確認する
+- [x] AgentCore Runtime 呼び出し時の例外処理を実装する
 
 ## Phase 4：AgentCore Gateway・分析 Tool
 
