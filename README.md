@@ -28,6 +28,7 @@ AgentCore の各機能を段階的に導入し、以下の内容を理解する�
 # 目次
 
 - [システムの目的](#システムの目的)
+- [システムアーキテクチャ](#システムアーキテクチャ)
 - [利用予定の AgentCore 機能](#利用予定の-agentcore-機能)
 - [データセット](#データセット)
 - [ドキュメント](#ドキュメント)
@@ -74,6 +75,22 @@ Amazon Bedrock AgentCore の主要機能を一通り活用し、
 
 ---
 
+# システムアーキテクチャ
+
+本システムの全体構成は以下となる
+
+FastAPI を API Layer として利用し、REST API を通じて AgentCore Runtime を呼び出す  
+Agent は Strands Agents を利用して Claude Sonnet や MCP Tool を実行し、  
+将来的には AgentCore Gateway を経由して Athena 上の販売データを分析する  
+
+また、現在は Swagger UI による動作確認を行っているが、  
+将来的には React フロントエンドから利用できる構成を予定している  
+
+![アーキテクチャ図](./docs/images/architecture.png)
+
+
+---
+
 # 利用予定の AgentCore 機能
 
 | 機能 | 目的 |
@@ -96,7 +113,7 @@ Amazon Bedrock AgentCore の主要機能を一通り活用し、
 AdventureWorksDW は販売データを題材としたサンプルデータウェアハウスであり、  
 ファクトテーブルとディメンションテーブルから構成されたスタースキーマを採用している  
 
-[oai_citation:0‡Microsoft Learn](https://learn.microsoft.com/en-us/sql/samples/adventureworks-install-configure?view=sql-server-ver17&utm_source=chatgpt.com)
+[Microsoft Learn: AdventureWorks sample databases](https://learn.microsoft.com/en-us/sql/samples/adventureworks-install-configure?view=sql-server-ver17&utm_source=chatgpt.com)
 
 将来的には以下で分析できる形式に変換し、  
 AgentCore から自然言語で問い合わせを行う仕組みにする予定  
@@ -109,9 +126,9 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 
 # ドキュメント
 
-本リポジトリでは、AgentCore の各機能や AI Web アプリケーションの構成について、
-実装手順だけでなく「なぜ必要なのか」「どのような仕組みなのか」を理解することを目的として、
-設計・実装・検証内容をドキュメントとしてまとめている。
+本リポジトリでは、AgentCore の各機能や AI Web アプリケーションの構成をテーマに、  
+実装手順だけでなく「なぜ必要なのか」「どのような仕組みなのか」を理解することを目的として、  
+設計・実装・検証内容をドキュメントとしてまとめている  
 
 | No. | ドキュメント | 内容 |
 |---:|---|---|

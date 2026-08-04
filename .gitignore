@@ -20,3 +20,5 @@ agentcore/.cli
 
 # AgentCore cache
 agentcore/.cache/
+
+.DS_Store
