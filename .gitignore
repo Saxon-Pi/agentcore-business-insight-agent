@@ -22,3 +22,4 @@ agentcore/.cli
 agentcore/.cache/
 
 .DS_Store
+mydata

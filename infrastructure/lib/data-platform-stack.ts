@@ -92,7 +92,6 @@ export class DataPlatformStack extends Stack {
           tableType: "EXTERNAL_TABLE",
           parameters: {
             classification: "csv",
-            "skip.header.line.count": "1",
           },
           storageDescriptor: {
             location: `s3://${dataBucket.bucketName}/raw/fact_internet_sales/`,
@@ -150,7 +149,6 @@ export class DataPlatformStack extends Stack {
         tableType: "EXTERNAL_TABLE",
         parameters: {
           classification: "csv",
-          "skip.header.line.count": "1",
         },
         storageDescriptor: {
           location: `s3://${dataBucket.bucketName}/raw/dim_product_category/`,
@@ -166,9 +164,111 @@ export class DataPlatformStack extends Stack {
           },
           columns: [
             { name: "productcategorykey", type: "string" },
+            { name: "productcategoryalternatekey", type: "string" },
             { name: "englishproductcategoryname", type: "string" },
             { name: "spanishproductcategoryname", type: "string" },
             { name: "frenchproductcategoryname", type: "string" },
+          ],
+        },
+      },
+    });
+
+    // dim_product
+    new glue.CfnTable(this, "DimProductTable", {
+      catalogId: this.account,
+      databaseName: database.ref,
+      tableInput: {
+        name: "dim_product",
+        description: "AdventureWorks DimProduct",
+        tableType: "EXTERNAL_TABLE",
+        parameters: {
+          classification: "csv",
+        },
+        storageDescriptor: {
+          location: `s3://${dataBucket.bucketName}/raw/dim_product/`,
+          inputFormat: "org.apache.hadoop.mapred.TextInputFormat",
+          outputFormat:
+            "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+          serdeInfo: {
+            serializationLibrary:
+              "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
+            parameters: {
+              "field.delim": "|",
+            },
+          },
+          columns: [
+            { name: "productkey", type: "string" },
+            { name: "productalternatekey", type: "string" },
+            { name: "productsubcategorykey", type: "string" },
+            { name: "weightunitmeasurecode", type: "string" },
+            { name: "sizeunitmeasurecode", type: "string" },
+            { name: "englishproductname", type: "string" },
+            { name: "spanishproductname", type: "string" },
+            { name: "frenchproductname", type: "string" },
+            { name: "standardcost", type: "string" },
+            { name: "finishedgoodsflag", type: "string" },
+            { name: "color", type: "string" },
+            { name: "safetystocklevel", type: "string" },
+            { name: "reorderpoint", type: "string" },
+            { name: "listprice", type: "string" },
+            { name: "size", type: "string" },
+            { name: "sizerange", type: "string" },
+            { name: "weight", type: "string" },
+            { name: "daystomanufacture", type: "string" },
+            { name: "productline", type: "string" },
+            { name: "dealerprice", type: "string" },
+            { name: "class", type: "string" },
+            { name: "style", type: "string" },
+            { name: "modelname", type: "string" },
+            { name: "largephoto", type: "string" },
+            { name: "englishdescription", type: "string" },
+            { name: "frenchdescription", type: "string" },
+            { name: "chinesedescription", type: "string" },
+            { name: "arabicdescription", type: "string" },
+            { name: "hebrewdescription", type: "string" },
+            { name: "thaidescription", type: "string" },
+            { name: "germandescription", type: "string" },
+            { name: "japanesedescription", type: "string" },
+            { name: "turkishdescription", type: "string" },
+            { name: "startdate", type: "string" },
+            { name: "enddate", type: "string" },
+            { name: "status", type: "string" },
+          ],
+        },
+      },
+    });
+
+    // dim_product_subcategory
+    new glue.CfnTable(this, "DimProductSubcategoryTable", {
+      catalogId: this.account,
+      databaseName: database.ref,
+      tableInput: {
+        name: "dim_product_subcategory",
+        description: "AdventureWorks DimProductSubcategory",
+        tableType: "EXTERNAL_TABLE",
+        parameters: {
+          classification: "csv",
+        },
+        storageDescriptor: {
+          location:
+            `s3://${dataBucket.bucketName}/raw/dim_product_subcategory/`,
+          inputFormat: "org.apache.hadoop.mapred.TextInputFormat",
+          outputFormat:
+            "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+          serdeInfo: {
+            serializationLibrary:
+              "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
+            parameters: {
+              "field.delim": "|",
+            },
+          },
+          columns: [
+            { name: "productsubcategorykey", type: "string" },
+            { name: "productsubcategoryalternatekey", type: "string" },
+            { name: "englishproductsubcategoryname", type: "string" },
+            { name: "spanishproductsubcategoryname", type: "string" },
+            { name: "frenchproductsubcategoryname", type: "string" },
+            { name: "productcategorykey", type: "string" },
           ],
         },
       },
