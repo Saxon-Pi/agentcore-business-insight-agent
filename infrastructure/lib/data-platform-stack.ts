@@ -14,6 +14,10 @@ export class DataPlatformStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
     super(scope, id, props);
 
+    // =====================================================
+    // S3 Bucket
+    // =====================================================
+
     /*
     データ格納用 Bucket
     格納データ: AdventureWorks Data Warehouse
@@ -58,8 +62,12 @@ export class DataPlatformStack extends Stack {
       },
     );
 
+    // =====================================================
+    // Glue
+    // =====================================================
+
     // Glue Data Catalog
-    new glue.CfnDatabase(this, "Database", {
+    const database = new glue.CfnDatabase(this, "Database", {
       catalogId: this.account,
       databaseInput: {
         name: "business_insight",
@@ -68,7 +76,75 @@ export class DataPlatformStack extends Stack {
       },
     });
 
-    // Athena ワークグループ
+    // Table (fact_internet_sales)
+    // S3 に CSV データを格納後に作成する
+    const factInternetSalesTable = new glue.CfnTable(
+      this,
+      "FactInternetSalesTable",
+      {
+        catalogId: this.account,
+        databaseName: database.ref,
+        tableInput: {
+          name: "fact_internet_sales",
+          description: "AdventureWorks FactInternetSales",
+          tableType: "EXTERNAL_TABLE",
+          parameters: {
+            classification: "csv",
+            "skip.header.line.count": "1",
+          },
+          storageDescriptor: {
+            location: `s3://${dataBucket.bucketName}/raw/fact_internet_sales/`,
+            inputFormat:
+              "org.apache.hadoop.mapred.TextInputFormat",
+            outputFormat:
+              "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+            serdeInfo: {
+              serializationLibrary:
+                "org.apache.hadoop.hive.serde2.OpenCSVSerde",
+              parameters: {
+                separatorChar: ",",
+                quoteChar: "\"",
+                escapeChar: "\\",
+              },
+            },
+            columns: [
+              { name: "productkey", type: "string" },
+              { name: "orderdatekey", type: "string" },
+              { name: "duedatekey", type: "string" },
+              { name: "shipdatekey", type: "string" },
+              { name: "customerkey", type: "string" },
+              { name: "promotionkey", type: "string" },
+              { name: "currencykey", type: "string" },
+              { name: "salesterritorykey", type: "string" },
+              { name: "salesordernumber", type: "string" },
+              { name: "salesorderlinenumber", type: "string" },
+              { name: "revisionnumber", type: "string" },
+              { name: "orderquantity", type: "string" },
+              { name: "unitprice", type: "string" },
+              { name: "extendedamount", type: "string" },
+              { name: "unitpricediscountpct", type: "string" },
+              { name: "discountamount", type: "string" },
+              { name: "productstandardcost", type: "string" },
+              { name: "totalproductcost", type: "string" },
+              { name: "salesamount", type: "string" },
+              { name: "taxamt", type: "string" },
+              { name: "freight", type: "string" },
+              { name: "carriertrackingnumber", type: "string" },
+              { name: "customerponumber", type: "string" },
+              { name: "orderdate", type: "string" },
+              { name: "duedate", type: "string" },
+              { name: "shipdate", type: "string" },
+            ],
+          },
+        },
+      },
+    );
+
+    // =====================================================
+    // Athena
+    // =====================================================
+
+    //  ワークグループ
     new athena.CfnWorkGroup(this, "WorkGroup", {
       name: "business-insight",
       state: "ENABLED",
