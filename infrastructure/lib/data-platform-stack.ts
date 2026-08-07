@@ -76,8 +76,10 @@ export class DataPlatformStack extends Stack {
       },
     });
 
-    // Table (fact_internet_sales)
-    // S3 に CSV データを格納後に作成する
+    // Tables
+    // S3 に CSV データを格納後に作成すること
+
+    // fact_internet_sales
     const factInternetSalesTable = new glue.CfnTable(
       this,
       "FactInternetSalesTable",
@@ -100,11 +102,9 @@ export class DataPlatformStack extends Stack {
               "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
             serdeInfo: {
               serializationLibrary:
-                "org.apache.hadoop.hive.serde2.OpenCSVSerde",
+                "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
               parameters: {
-                separatorChar: ",",
-                quoteChar: "\"",
-                escapeChar: "\\",
+                "field.delim": "|",
               },
             },
             columns: [
@@ -139,6 +139,40 @@ export class DataPlatformStack extends Stack {
         },
       },
     );
+
+    // dim_product_category
+    new glue.CfnTable(this, "DimProductCategoryTable", {
+      catalogId: this.account,
+      databaseName: database.ref,
+      tableInput: {
+        name: "dim_product_category",
+        description: "AdventureWorks DimProductCategory",
+        tableType: "EXTERNAL_TABLE",
+        parameters: {
+          classification: "csv",
+          "skip.header.line.count": "1",
+        },
+        storageDescriptor: {
+          location: `s3://${dataBucket.bucketName}/raw/dim_product_category/`,
+          inputFormat: "org.apache.hadoop.mapred.TextInputFormat",
+          outputFormat:
+            "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+          serdeInfo: {
+            serializationLibrary:
+              "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
+            parameters: {
+              "field.delim": "|",
+            },
+          },
+          columns: [
+            { name: "productcategorykey", type: "string" },
+            { name: "englishproductcategoryname", type: "string" },
+            { name: "spanishproductcategoryname", type: "string" },
+            { name: "frenchproductcategoryname", type: "string" },
+          ],
+        },
+      },
+    });
 
     // =====================================================
     // Athena
