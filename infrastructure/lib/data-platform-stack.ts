@@ -7,6 +7,8 @@ import {
   aws_athena as athena,
   aws_glue as glue,
   aws_s3 as s3,
+  aws_iam as iam,
+  aws_lambda as lambda,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
 
@@ -388,5 +390,56 @@ export class DataPlatformStack extends Stack {
     new CfnOutput(this, "QueryResultsBucketName", {
       value: queryResultsBucket.bucketName,
     });
+
+    // =====================================================
+    // Lambda
+    // =====================================================
+
+    // Athena Query Lambda
+    const athenaQueryFunction = new lambda.Function(
+      this,
+      "AthenaQueryFunction",
+      {
+        runtime: lambda.Runtime.PYTHON_3_12,
+        handler: "handler.lambda_handler",
+        code: lambda.Code.fromAsset("../tools/athena_query"),
+        timeout: Duration.seconds(30),
+        environment: {
+          ATHENA_DATABASE: database.ref,
+          ATHENA_WORKGROUP: "business-insight",
+        },
+      },
+    );
+
+    // Athena 実行権限
+    athenaQueryFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "athena:StartQueryExecution",
+          "athena:GetQueryExecution",
+          "athena:GetQueryResults",
+        ],
+        resources: ["*"],
+      }),
+    );
+
+    // Glue Data Catalog
+    athenaQueryFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "glue:GetDatabase",
+          "glue:GetDatabases",
+          "glue:GetTable",
+          "glue:GetTables",
+          "glue:GetPartitions",
+        ],
+        resources: ["*"],
+      }),
+    );
+
+    // S3 Bucket
+    dataBucket.grantRead(athenaQueryFunction);
+    queryResultsBucket.grantReadWrite(athenaQueryFunction);
+
   }
 }
