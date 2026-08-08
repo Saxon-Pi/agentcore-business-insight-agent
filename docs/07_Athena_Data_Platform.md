@@ -5,18 +5,19 @@
 ## 目次
 
 - [1. 概要](#1-概要)
-- [2. Architecture \& Data Flow](#2-architecture--data-flow)
+- [2. アーキテクチャ \& データフロー](#2-アーキテクチャ--データフロー)
 - [3. AdventureWorks Dataset](#3-adventureworks-dataset)
 - [4. CDK](#4-cdk)
 - [5. S3 Layout](#5-s3-layout)
 - [6. Glue Data Catalog](#6-glue-data-catalog)
 - [7. Athena Query](#7-athena-query)
-- [8. JOIN Verification](#8-join-verification)
-- [9. Aggregate Query Verification](#9-aggregate-query-verification)
-- [10. 現在のデータ構造とスタースキーマ](#10-現在のデータ構造とスタースキーマ)
-- [11. データ型について](#11-データ型について)
-- [12. まとめ](#12-まとめ)
-- [13. 今後やること](#13-今後やること)
+- [8. JOIN 検証](#8-join-検証)
+- [9. 集計クエリの検証](#9-集計クエリの検証)
+- [10. 複数 Dimension を利用した分析](#10-複数-dimension-を利用した分析)
+- [11. 現在のデータ構造とスタースキーマ](#11-現在のデータ構造とスタースキーマ)
+- [12. データ型について](#12-データ型について)
+- [13. まとめ](#13-まとめ)
+- [14. 今後やること](#14-今後やること)
 
 ---
 
@@ -41,7 +42,7 @@
 
 ---
 
-## 2. Architecture & Data Flow
+## 2. アーキテクチャ & データフロー
 
 分析までの流れは以下となる
 
@@ -77,12 +78,7 @@ Athena は S3 上の CSV を直接分析するため、
 `FactInternetSales` を中心として Dimension の情報を JOIN することで、  
 商品カテゴリ別・地域別・期間別など、様々な軸で販売データを分析できる
 
-現時点では、以下のテーブルを使用して商品カテゴリ別の分析まで検証する
-
-- FactInternetSales
-- DimProduct
-- DimProductSubcategory
-- DimProductCategory
+今回の検証では、上記6テーブルを利用して分析を行う
 
 ---
 
@@ -117,6 +113,8 @@ serdeInfo: {
   },
 },
 ```
+
+これにより、Athena から各フィールドを個別のカラムとして参照できる
 
 ---
 
@@ -180,7 +178,7 @@ LIMIT 10;
 
 ---
 
-## 8. JOIN Verification
+## 8. JOIN 検証
 
 次に、Fact Table と Dimension Table を JOIN し、  
 複数テーブルを利用した分析ができることを確認する
@@ -269,7 +267,7 @@ DimProductCategory
 
 ---
 
-## 9. Aggregate Query Verification
+## 9. 集計クエリの検証
 
 JOIN したデータを利用して、商品カテゴリ別の売上金額を集計する
 
@@ -305,28 +303,142 @@ ORDER BY
 
 ---
 
-## 10. 現在のデータ構造とスタースキーマ
+## 10. 複数 Dimension を利用した分析
+
+商品情報だけでなく、日付と販売地域についても Dimension Table を作成した
+
+### 10.1 DimDate
+
+DimDate は日付に関する属性を保持する Dimension Table である
+
+主に以下のような情報を持つ
+
+- 日付
+- 曜日
+- 月
+- 四半期
+- 年
+- 会計年度
+
+Athena からデータを取得できることを確認する
+
+```sql
+SELECT *
+FROM business_insight.dim_date
+LIMIT 10;
+```
+
+![dim_date](./images/07-07_dim_date.png)
+
+FactInternetSales.OrderDateKey と DimDate.DateKey を JOIN することで、  
+販売データを曜日・月・年などの軸で分析できる
+
+### 10.2 DimSalesTerritory
+
+DimSalesTerritory は販売地域に関する属性を保持する Dimension Table である
+
+主に以下のような情報を持つ
+
+- Region
+- Country
+- Group
+
+Athena からデータを取得できることを確認する
+
+```sql
+SELECT *
+FROM business_insight.dim_sales_territory
+LIMIT 10;
+```
+
+![dim_sales_territory](./images/07-08_dim_sales_territory.png)
+
+FactInternetSales.SalesTerritoryKey と  
+DimSalesTerritory.SalesTerritoryKey を JOIN することで、  
+販売データを国・地域などの軸で分析できる
+
+### 10.3 金曜日の国別売上
+
+複数の Dimension を組み合わせた分析として、  
+「金曜日の国別売上」を集計する
+
+```sql
+SELECT
+    st.salesterritorycountry AS country,
+    SUM(CAST(f.salesamount AS DECIMAL(18, 4))) AS total_sales
+FROM business_insight.fact_internet_sales AS f
+INNER JOIN business_insight.dim_sales_territory AS st
+    ON f.salesterritorykey = st.salesterritorykey
+INNER JOIN business_insight.dim_date AS dt
+    ON f.orderdatekey = dt.datekey
+WHERE
+    dt.englishdaynameofweek = 'Friday'
+GROUP BY
+    st.salesterritorycountry
+ORDER BY
+    total_sales DESC;
+```
+
+このクエリでは、
+
+```text
+FactInternetSales
+    │
+    ├── SalesTerritoryKey
+    │       │
+    │       ▼
+    │   DimSalesTerritory
+    │       │
+    │       └── Country
+    │
+    └── OrderDateKey
+            │
+            ▼
+        DimDate
+            │
+            └── DayOfWeek
+```
+
+という2つの Dimension を利用している
+
+DimDate の EnglishDayNameOfWeek が Friday の販売データだけを抽出し、  
+DimSalesTerritory の SalesTerritoryCountry ごとに売上金額を集計する
+
+これにより、Fact Table に対して複数の Dimension を組み合わせ、  
+条件抽出と集計を行えることを確認した
+
+![JOIN結果](./images/07-09_join_result_dimdate.png)
+
+---
+
+## 11. 現在のデータ構造とスタースキーマ
 
 今回の検証を通して、現在利用している AdventureWorks の商品関連テーブルと、  
 スタースキーマの構造には違いがあることを確認した
 
-### 10.1 現在のデータ構造
+### 11.1 現在のデータ構造
 
-現在の商品関連データは以下のような構造になっている
+今回利用しているテーブルの関係は、概略として以下のようになる
 
 ```text
-FactInternetSales
-        │
-        ▼
-DimProduct
-        │
-        ▼
+                            DimDate
+                               ▲
+                               │ OrderDateKey
+                               │
+DimProduct ◀── ProductKey ── FactInternetSales ── SalesTerritoryKey ──▶ DimSalesTerritory
+    │
+    │ ProductSubcategoryKey
+    ▼
 DimProductSubcategory
-        │
-        ▼
+    │
+    │ ProductCategoryKey
+    ▼
 DimProductCategory
 ```
 
+`DimDate` と `DimSalesTerritory` は `FactInternetSales` から直接 JOIN できる
+
+一方、商品カテゴリについては、  
 `FactInternetSales` から `DimProductCategory` を直接参照することはできない
 
 そのため商品カテゴリを取得するには、
@@ -337,10 +449,10 @@ DimProductCategory
 
 という **複数回の JOIN** が必要になる
 
-このように Dimension がさらに別の Dimension に分割されている構造は、  
-スタースキーマよりもスノーフレークスキーマに近い構造となる
+商品 Dimension がさらに別の Dimension に分割されているため、  
+商品関連部分についてはスタースキーマよりも スノーフレークスキーマに近い構造 となっている
 
-### 10.2 スタースキーマ
+### 11.2 スタースキーマ
 
 スタースキーマでは、Fact Table を中心として、  
 **分析軸となる Dimension Table へ直接アクセスしやすい構造** を取る
@@ -369,7 +481,7 @@ DimDate ───── FactInternetSales ───── DimSalesTerritory
 
 これにより、Fact Table から分析に必要な Dimension への JOIN 経路を単純化できる
 
-### 10.3 Text2SQL への影響
+### 11.3 Text2SQL への影響
 
 今回構築する Business Insight Agent では、  
 ユーザーの自然言語から AI Agent が SQL を生成する Text2SQL を利用する予定である
@@ -399,6 +511,32 @@ FactInternetSales
 
 などを正しく判断する必要がある
 
+さらに、
+
+```text
+「金曜日の商品カテゴリ別・国別売上を集計して」
+```
+
+といった複雑な要求では、
+
+```text
+DimDate
+   ↑
+   │
+FactInternetSales → DimSalesTerritory
+   │
+   ▼
+DimProduct
+   │
+   ▼
+DimProductSubcategory
+   │
+   ▼
+DimProductCategory
+```
+
+のように複数の JOIN 経路を正しく判断する必要がある
+
 一方、スタースキーマによって JOIN 経路を単純化できれば、  
 Agent が理解する必要のあるテーブル間の関係を減らすことができる
 
@@ -412,7 +550,7 @@ Agent が理解する必要のあるテーブル間の関係を減らすこと�
 
 ---
 
-## 11. データ型について
+## 12. データ型について
 
 現在の Glue Table では、初期検証を行いやすくするため、  
 多くのカラムを `string` として定義している
@@ -453,17 +591,21 @@ SUM(CAST(f.salesamount AS DECIMAL(18, 4)))
 
 ---
 
-## 12. まとめ
+## 13. まとめ
 
 今回の実装・検証では以下を確認した
 
 - Amazon S3 に AdventureWorks の販売データを配置
-- Glue Data Catalog にテーブルを定義
+- Glue Data Catalog に6つのテーブルを定義
+- CDK によるデータ分析基盤の IaC 化
 - Athena から S3 上のデータを SQL で取得
 - Fact Table と Dimension Table の JOIN
 - 商品 → サブカテゴリ → カテゴリの JOIN
 - 商品カテゴリ別の売上金額集計
-- `CAST` によるデータ型変換
+- DimDate を利用した曜日による条件抽出
+- DimSalesTerritory を利用した国別集計
+- 複数 Dimension を組み合わせた販売データ分析
+- CAST によるデータ型変換
 - 現在の構造とスタースキーマの違い
 
 今回の検証により、
@@ -475,7 +617,9 @@ Glue Data Catalog
  ↓
 Athena
  ↓
-SQL による販売データ分析
+JOIN / WHERE / GROUP BY / SUM
+ ↓
+販売データ分析
 ```
 
 までのデータ分析基盤を構築できた
@@ -485,23 +629,13 @@ SQL による販売データ分析
 
 ---
 
-## 13. 今後やること
+## 14. 今後やること
 
-次のステップでは、まず分析可能な Dimension を追加する
+Athena を利用したデータ分析基盤の構築と、  
+SQL による基本的な分析の動作確認まで完了した
 
-- DimDate
-- DimSalesTerritory
-
-これにより、
-
-- 商品カテゴリ別
-- 期間別
-- 地域別
-
-といった複数軸で販売データを分析できる状態にする
-
-その後 AgentCore Gateway を利用し、  
-AI Agent が Athena に SQL を実行できる仕組みを構築する
+次のステップでは AgentCore Gateway を利用し、  
+AI Agent が Athena に対して分析処理を実行できる仕組みを構築する
 
 ```text
 Natural Language
@@ -519,7 +653,32 @@ Tool
 Amazon Athena
 ```
 
-さらに最終的には、
+これにより、
+
+```text
+ユーザー
+「金曜日の国別売上を教えて」
+        │
+        ▼
+AI Agent
+        │
+        │ SQL生成
+        ▼
+Athena
+        │
+        │ Query Result
+        ▼
+AI Agent
+        │
+        │ 自然言語による回答
+        ▼
+ユーザー
+```
+
+という分析フローの実現を目指す
+
+その後、現在のデータ構造で Text2SQL の検証を行った上で、  
+データ構造をスタースキーマ化する
 
 ```text
 現在のデータ構造
@@ -536,7 +695,7 @@ Amazon Athena
 分析結果 / 生成SQL
 ```
 
-という比較を行い、  
-**データ構造の違いが AI Agent の Text2SQL にどのような影響を与えるか** を検証する
+同一の分析条件で比較することで、  
+**データ構造の違いが AI Agent の Text2SQL の精度や SQL の複雑さにどのような影響を与えるか** を検証する
 
 ---
