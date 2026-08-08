@@ -274,6 +274,95 @@ export class DataPlatformStack extends Stack {
       },
     });
 
+    // dim_date
+    new glue.CfnTable(this, "DimDateTable", {
+      catalogId: this.account,
+      databaseName: database.ref,
+      tableInput: {
+        name: "dim_date",
+        description: "AdventureWorks DimDate",
+        tableType: "EXTERNAL_TABLE",
+        parameters: {
+          classification: "csv",
+        },
+        storageDescriptor: {
+          location: `s3://${dataBucket.bucketName}/raw/dim_date/`,
+          inputFormat:
+            "org.apache.hadoop.mapred.TextInputFormat",
+          outputFormat:
+            "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+          serdeInfo: {
+            serializationLibrary:
+              "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
+            parameters: {
+              "field.delim": "|",
+            },
+          },
+          columns: [
+            { name: "datekey", type: "string" },
+            { name: "fulldatealternatekey", type: "string" },
+            { name: "daynumberofweek", type: "string" },
+            { name: "englishdaynameofweek", type: "string" },
+            { name: "spanishdaynameofweek", type: "string" },
+            { name: "frenchdaynameofweek", type: "string" },
+            { name: "daynumberofmonth", type: "string" },
+            { name: "daynumberofyear", type: "string" },
+            { name: "weeknumberofyear", type: "string" },
+            { name: "englishmonthname", type: "string" },
+            { name: "spanishmonthname", type: "string" },
+            { name: "frenchmonthname", type: "string" },
+            { name: "monthnumberofyear", type: "string" },
+            { name: "calendarquarter", type: "string" },
+            { name: "calendaryear", type: "string" },
+            { name: "calendarsemester", type: "string" },
+            { name: "fiscalquarter", type: "string" },
+            { name: "fiscalyear", type: "string" },
+            { name: "fiscalsemester", type: "string" },
+          ],
+        },
+      },
+    });
+
+    // dim_sales_territory
+    new glue.CfnTable(this, "DimSalesTerritoryTable", {
+      catalogId: this.account,
+      databaseName: database.ref,
+      tableInput: {
+        name: "dim_sales_territory",
+        description: "AdventureWorks DimSalesTerritory",
+        tableType: "EXTERNAL_TABLE",
+        parameters: {
+          classification: "csv",
+        },
+        storageDescriptor: {
+          location:
+            `s3://${dataBucket.bucketName}/raw/dim_sales_territory/`,
+          inputFormat:
+            "org.apache.hadoop.mapred.TextInputFormat",
+          outputFormat:
+            "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+          serdeInfo: {
+            serializationLibrary:
+              "org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe",
+            parameters: {
+              "field.delim": "|",
+            },
+          },
+          columns: [
+            { name: "salesterritorykey", type: "string" },
+            {
+              name: "salesterritoryalternatekey",
+              type: "string",
+            },
+            { name: "salesterritoryregion", type: "string" },
+            { name: "salesterritorycountry", type: "string" },
+            { name: "salesterritorygroup", type: "string" },
+            { name: "salesterritoryimage", type: "string" },
+          ],
+        },
+      },
+    });
+
     // =====================================================
     // Athena
     // =====================================================
