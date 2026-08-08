@@ -1,3 +1,5 @@
+import * as path from "path";
+
 import {
   CfnOutput,
   Duration,
@@ -402,7 +404,9 @@ export class DataPlatformStack extends Stack {
       {
         runtime: lambda.Runtime.PYTHON_3_12,
         handler: "handler.lambda_handler",
-        code: lambda.Code.fromAsset("../tools/athena_query"),
+        code: lambda.Code.fromAsset(
+          path.join(__dirname, "../../tools/athena_query"),
+        ),
         timeout: Duration.seconds(30),
         environment: {
           ATHENA_DATABASE: database.ref,
