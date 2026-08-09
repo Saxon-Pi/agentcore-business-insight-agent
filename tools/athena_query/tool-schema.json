@@ -1,0 +1,16 @@
+[
+  {
+    "name": "query_athena",
+    "description": "Executes read-only SELECT queries against the Business Insight Athena database. Use this tool to analyze sales data by product, category, date, weekday, or sales territory.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sql": {
+          "type": "string",
+          "description": "Athena SELECT query to execute."
+        }
+      },
+      "required": ["sql"]
+    }
+  }
+]
