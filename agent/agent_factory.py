@@ -53,7 +53,10 @@ def create_mcp_client() -> MCPClient:
         MCPClient: AgentCore Gateway に接続する MCP Client
     """
 
-    gateway_url = os.environ["AGENTCORE_GATEWAY_URL"]
+    gateway_url = os.environ[
+        "AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_URL"
+    ]
+
     return MCPClient(
         lambda: streamable_http_client(gateway_url)
     )
