@@ -1,17 +1,29 @@
 """
 Amazon Bedrock AgentCore Runtime
+
+runtime.py
+  └─ HTTP 受信
+  └─ prompt 検証
+  └─ agent(prompt) を呼ぶ
+  └─ 応答テキストを返す
 """
 
 from typing import Any
+
 from bedrock_agentcore import BedrockAgentCoreApp
 
-from agent_factory import create_agent
+from agent_factory import (
+    create_agent,
+    create_mcp_client,
+    create_model,
+)
 
 # HTTP で動作する Agent アプリケーションを作成
 app = BedrockAgentCoreApp()
 
-# Runtimeプロセスの起動時に Agent を生成
-agent = create_agent()
+# Runtimeプロセスの起動時に生成
+model = create_model()
+mcp_client = create_mcp_client()
 
 @app.entrypoint
 def invoke(payload: dict[str, Any]) -> dict[str, str]:
@@ -32,7 +44,19 @@ def invoke(payload: dict[str, Any]) -> dict[str, str]:
             "error": "prompt must be a non-empty string"
         }
 
-    response = agent(prompt.strip())
+    with mcp_client:
+        # list_tools_sync() は Gateway が公開している Tool一覧を取得して、
+        # Strands の AgentTool として扱える形に変換してくれる
+        tools = mcp_client.list_tools_sync()
+
+        print([tool.tool_name for tool in tools])
+
+        agent = create_agent(
+            model=model,
+            tools=tools,
+        )
+
+        response = agent(prompt.strip())
 
     message_parts: list[str] = []
 
