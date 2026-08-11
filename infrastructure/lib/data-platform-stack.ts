@@ -394,10 +394,9 @@ export class DataPlatformStack extends Stack {
     });
 
     // =====================================================
-    // Lambda
+    // Lambda (Athenaクエリ実行ツール)
     // =====================================================
 
-    // Athena Query Lambda
     const athenaQueryFunction = new lambda.Function(
       this,
       "AthenaQueryFunction",
@@ -444,6 +443,58 @@ export class DataPlatformStack extends Stack {
     // S3 Bucket
     dataBucket.grantRead(athenaQueryFunction);
     queryResultsBucket.grantReadWrite(athenaQueryFunction);
+
+    // =====================================================
+    // Lambda (テーブル一覧取得ツール)
+    // =====================================================
+    
+    const listDatabaseTablesFunction = new lambda.Function(
+      this,
+      "ListDatabaseTablesFunction",
+      {
+        runtime: lambda.Runtime.PYTHON_3_12,
+        handler: "handler.lambda_handler",
+        code: lambda.Code.fromAsset(
+          path.join(__dirname, "../../tools/list_database_tables"),
+        ),
+        timeout: Duration.seconds(30),
+      },
+    );
+
+    listDatabaseTablesFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "glue:GetTables",
+        ],
+        resources: ["*"],
+      }),
+    );
+
+    // =====================================================
+    // Lambda (スキーマ取得ツール)
+    // =====================================================
+
+    const getDatabaseSchemasFunction = new lambda.Function(
+      this,
+      "GetDatabaseSchemasFunction",
+      {
+        runtime: lambda.Runtime.PYTHON_3_12,
+        handler: "handler.lambda_handler",
+        code: lambda.Code.fromAsset(
+          path.join(__dirname, "../../tools/get_database_schemas"),
+        ),
+        timeout: Duration.seconds(30),
+      },
+    );
+
+    getDatabaseSchemasFunction.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "glue:GetTable",
+        ],
+        resources: ["*"],
+      }),
+    );
 
   }
 }
