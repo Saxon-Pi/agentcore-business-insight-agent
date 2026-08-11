@@ -1,12 +1,13 @@
 <!-- omit in toc -->
 # AgentCore Business Insight Agent
 
-> **現在の進捗（2026/08）**
+> **現在の進捗（2026/08/11）**
 >
 > ✅ AgentCore Runtime  
 > ✅ FastAPI REST API  
 > ✅ FastAPI × AgentCore Runtime  
-> ⏳ AgentCore Gateway（次回実装予定）  
+> ✅ AgentCore Gateway  
+> ⏳ AgentCore Observability（次回実装予定）  
 
 ---
 
@@ -139,6 +140,8 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 | 04 | [REST API 設計](docs/04_API_Design.md) | HTTP メソッド、Request / Response、Status Code、安全性、冪等性 |
 | 05 | [FastAPI](docs/05_FastAPI.md) | FastAPI による Session CRUD API の実装と Swagger UI による動作確認 |
 | 06 | [FastAPI × AgentCore Runtime](docs/06_AgentCore_Integration.md) | AgentCore Runtime との連携、継続会話、セッション分離、例外処理 |
+| 07 | [Athena Data Platform](docs/07_Athena_Data_Platform.md) | S3、Glue Data Catalog、Athena による販売データ分析基盤の構築と JOIN・集計クエリの検証 |
+| 08 | [AgentCore Gateway & Tools](docs/08_AgentCore_Gateway.md) | AgentCore Gateway と MCP Tool の構築、Glue・Athena Tool の実装、Agent からの Tool 利用検証 |
 
 ---
 
@@ -175,10 +178,10 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 
 ## Phase 4：AgentCore Gateway・分析 Tool
 
-- [ ] AgentCore Gateway を導入する
-- [ ] MCP の仕組みを理解する
-- [ ] Athena 分析 Tool を実装する
-- [ ] AI Agent から販売データを取得する
+- [x] AgentCore Gateway を導入する
+- [x] MCP の仕組みを理解する
+- [x] Athena 分析 Tool を実装する
+- [x] AI Agent から販売データを取得する
 
 ## Phase 5：Memory・認証・認可
 
