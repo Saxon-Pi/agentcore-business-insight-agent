@@ -1,0 +1,26 @@
+[
+  {
+    "name": "get_database_schemas",
+    "description": "Returns column names and data types for multiple tables in the specified AWS Glue Data Catalog database.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "database_name": {
+          "type": "string",
+          "description": "AWS Glue Data Catalog database name."
+        },
+        "table_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Table names whose schemas should be retrieved."
+        }
+      },
+      "required": [
+        "database_name",
+        "table_names"
+      ]
+    }
+  }
+]
