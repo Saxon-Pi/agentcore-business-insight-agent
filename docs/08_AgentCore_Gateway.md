@@ -6,7 +6,7 @@
 
 - [1. 概要](#1-概要)
 - [2. アーキテクチャ](#2-アーキテクチャ)
-- [3. Athena Query Tool](#3-athena-query-tool)
+- [3. Tools](#3-tools)
 - [4. Tool Schema](#4-tool-schema)
 - [5. AgentCore Gateway](#5-agentcore-gateway)
 - [6. Runtime から Gateway への接続](#6-runtime-から-gateway-への接続)
@@ -21,14 +21,18 @@
 ## 1. 概要
 
 [前章](./07_Athena_Data_Platform.md) では、Amazon S3、AWS Glue Data Catalog、Amazon Athena を利用し、  
-Business Insight Agent が分析するためのデータ分析基盤を構築した  
+Business Insight Agent が分析するためのデータ分析基盤を構築した
 
-本章では、Agent が自然言語による依頼をもとに Athena へ SQL を実行できるように、  
-Amazon Bedrock AgentCore Gateway を利用して Athena Query Tool を接続する
+本章では、Agent が自然言語による依頼をもとに販売データを分析できるように、  
+Amazon Bedrock AgentCore Gateway を利用して以下の Tool を接続する
+
+- `list_database_tables`
+- `get_database_schemas`
+- `query_athena`
 
 最終的な処理の流れは以下となる
 
-``` text
+```text
 Natural Language
         │
         ▼
@@ -38,39 +42,45 @@ AgentCore Runtime
         ▼
 AgentCore Gateway
         │
-        ▼
-AthenaQueryTarget
-        │
-        ▼
-Lambda
-        │
-        ▼
-Amazon Athena
+        ├── list_database_tables
+        ├── get_database_schemas
+        └── query_athena
+                │
+                ▼
+        Glue Data Catalog / Athena
 ```
 
-Agent 自身が Athena API を直接操作するのではなく、  
-Agent は SQL を生成し、実際のクエリ実行は Tool として実装した Lambda が担当する  
+Agent 自身が Glue や Athena API を直接操作するのではなく、  
+Agent は必要な Tool を選択し、実際のデータアクセス処理は Lambda が担当する
 
-これにより、Agent の推論処理とデータアクセス処理を分離できる
+これにより、
+
+- Agent の推論
+- データ構造の取得
+- SQL 実行
+
+という役割を分離できる
 
 ---
 
 ## 2. アーキテクチャ
 
-今回追加するコンポーネントは以下となる
+今回追加する要素は以下となる
 
 | Component | Role |
-| --- | --- |  
+| --- | --- |
 | AgentCore Runtime | Strands Agent の実行 |
 | AgentCore Gateway | Runtime と Tool の接続 |
-| MCP               | Runtime から Gateway の Tool を利用するためのプロトコル |
-| AthenaQueryTarget | Gateway に登録する Tool Target |
-| Lambda            | Agent が生成した SQL の検証・実行 |
-| Amazon Athena     | S3 上の販売データを分析 |
+| MCP | Runtime から Gateway の Tool を利用するためのプロトコル |
+| ListDatabaseTablesTarget | Glue からテーブル一覧を取得する Tool |
+| GetDatabaseSchemasTarget | Glue から複数テーブルのスキーマを取得する Tool |
+| AthenaQueryTarget | Athena に SELECT SQL を実行する Tool |
+| AWS Glue Data Catalog | Table / Column / Data Type のメタデータ管理 |
+| Amazon Athena | S3 上の販売データを分析 |
 
 全体の関係は以下となる
 
-``` text
+```text
 ┌─────────────────────┐
 │ AgentCore Runtime   │
 │                     │
@@ -79,53 +89,175 @@ Agent は SQL を生成し、実際のクエリ実行は Tool として実装し
            │
            │ MCP
            ▼
-┌─────────────────────┐
-│ AgentCore Gateway   │
-│                     │
-│ BusinessInsight     │
-│ Gateway             │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│ AthenaQueryTarget   │
-│ query_athena        │
-└──────────┬──────────┘
-           │
-           ▼
-┌─────────────────────┐
-│ Lambda              │
-│ Athena Query Tool   │
-└──────────┬──────────┘
-           │
-           ▼
-      Amazon Athena
+┌─────────────────────────────┐
+│ AgentCore Gateway           │
+│                             │
+│ BusinessInsightGateway      │
+│                             │
+│ ├─ list_database_tables     │
+│ ├─ get_database_schemas     │
+│ └─ query_athena             │
+└─────────────┬───────────────┘
+              │
+       ┌──────┴───────┐
+       ▼              ▼
+Glue Data Catalog   Amazon Athena
 ```
 
 ---
 
-## 3. Athena Query Tool
+## 3. Tools
 
-### 3.1 Tool 設計
+今回の分析フローでは、Agent が以下の順番で Tool を利用する
 
-Athena Query Tool の役割はシンプルにする
+```text
+1. list_database_tables
+        ↓
+2. get_database_schemas
+        ↓
+3. query_athena
+```
+
+### 3.1 list_database_tables
+
+`list_database_tables` は、  
+指定した Glue Data Catalog Database に存在するテーブル一覧を取得する Tool である
+
+入力例
+
+```json
+{
+  "database_name": "business_insight"
+}
+```
+
+Lambda では Glue の `get_tables()` を利用する
+
+```python
+response = glue.get_tables(
+    DatabaseName=database_name,
+)
+```
+
+実行結果は以下のような JSON として返す
+
+```json
+{
+  "database": "business_insight",
+  "tables": [
+    "fact_internet_sales",
+    "dim_product",
+    "dim_product_subcategory",
+    "dim_product_category",
+    "dim_date",
+    "dim_sales_territory"
+  ],
+  "count": 6
+}
+```
+
+これにより Agent は、  
+分析に利用できるテーブル名を System Prompt に固定せずに確認できる
+
+---
+
+### 3.2 get_database_schemas
+
+`get_database_schemas` は、  
+指定した複数テーブルの Column / Data Type を取得する Tool である
+
+入力例
+
+```json
+{
+  "database_name": "business_insight",
+  "table_names": [
+    "fact_internet_sales",
+    "dim_date",
+    "dim_sales_territory"
+  ]
+}
+```
+
+Lambda では Glue の `get_table()` を利用する
+
+```python
+response = glue.get_table(
+    DatabaseName=database_name,
+    Name=table_name,
+)
+```
+
+取得した情報から、
+
+```python
+response["Table"]["StorageDescriptor"]["Columns"]
+```
+
+を参照し、カラム名とデータ型を返す
+
+```json
+{
+  "database": "business_insight",
+  "tables": [
+    {
+      "name": "fact_internet_sales",
+      "columns": [
+        {
+          "name": "orderdatekey",
+          "type": "string"
+        },
+        {
+          "name": "salesterritorykey",
+          "type": "string"
+        },
+        {
+          "name": "salesamount",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "dim_date",
+      "columns": [
+        {
+          "name": "datekey",
+          "type": "string"
+        },
+        {
+          "name": "englishdaynameofweek",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "count": 2
+}
+```
+
+複数テーブルをまとめて取得できるようにすることで、  
+Tool 呼び出し回数を減らし、Agent が必要な情報を一度に取得できるようにした
+
+---
+
+### 3.3 query_athena
+
+`query_athena` は、  
+Agent が生成した SELECT SQL を Athena に実行する Tool である
 
 Agent が、
 
-``` text
+```text
 「金曜日の国別売上を教えて」
 ```
 
-という自然言語を受け取った場合、Agent 側で分析に必要な SQL を考える
+という自然言語を受け取った場合、  
+Agent は取得したテーブル一覧とスキーマ情報をもとに SQL を生成する
 
-Lambda は SQL の内容を分析・生成するのではなく、 受け取った SQL
-を検証したうえで Athena に実行する
+Lambda は SQL の内容を分析・生成するのではなく、  
+受け取った SQL を検証したうえで Athena に実行する
 
-``` text
-User
-  │
-  │ Natural Language
-  ▼
+```text
 Agent
   │
   │ SQL生成
@@ -134,117 +266,56 @@ query_athena
   │
   │ SQL実行
   ▼
-Athena
+Amazon Athena
 ```
 
-この分離により、Lambda に Text2SQL のロジックを持たせる必要がなくなる
+この分離により、  
+Lambda に Text2SQL のロジックを持たせる必要がなくなる
 
-### 3.2 Lambda
+---
 
-Lambda は CDK から作成する
+### 3.4 Lambda 単体テスト
 
-例として以下のように Lambda Function を定義する
+Gateway に登録する前に、各 Lambda を単体で確認する
 
-``` typescript
-const athenaQueryFunction = new lambda.Function(
-  this,
-  "AthenaQueryFunction",
-  {
-    runtime: lambda.Runtime.PYTHON_3_12,
-    handler: "handler.lambda_handler",
-    code: lambda.Code.fromAsset("../tools/athena_query"),
-    timeout: Duration.seconds(30),
-    environment: {
-      ATHENA_DATABASE: database.ref,
-      ATHENA_WORKGROUP: "business-insight",
-    },
-  },
-);
+#### list_database_tables
+
+```json
+{
+  "database_name": "business_insight"
+}
 ```
 
-Lambda のコードは以下のように Tool 単位で配置する
+![Lambdaテスト](./images/07-18_lambda_test_list_tables.png)
 
-``` text
-tools/
-└── athena_query/
-    ├── handler.py
-    └── tool-schema.json
+6つのテーブルが返却されることを確認した
+
+![Lambdaテスト結果](./images/07-19_lambda_test_result_list_tables.png)
+
+#### get_database_schemas
+
+```json
+{
+  "database_name": "business_insight",
+  "table_names": [
+    "fact_internet_sales",
+    "dim_date",
+    "dim_sales_territory"
+  ]
+}
 ```
 
-### 3.3 Athena の非同期実行
+![Lambdaテスト](./images/07-20_lambda_get_schema.png)
 
-Athena のクエリ実行は非同期となる
+指定した各テーブルのカラム名・データ型が返却されることを確認した
 
-まず `start_query_execution()` を呼び出すと、  
-クエリ結果そのものではなく `QueryExecutionId` が返却される
+![Lambdaテスト結果](./images/07-21_lambda_result_get_schema.png)
 
-``` text
-Lambda
-  │
-  │ start_query_execution()
-  ▼
-Athena
-  │
-  ▼
-QueryExecutionId
-```
+#### query_athena
 
-その後、`get_query_execution()` で状態を確認する
+正常系
 
-``` text
-QUEUED
-  ↓
-RUNNING
-  ↓
-SUCCEEDED
-```
-
-クエリが `SUCCEEDED` になった後、  
-`get_query_results()` から結果を取得する
-
-``` text
-start_query_execution()
-        │
-        ▼
-QueryExecutionId
-        │
-        ▼
-get_query_execution()
-        │
-        ▼
-SUCCEEDED
-        │
-        ▼
-get_query_results()
-```
-
-### 3.4 SELECT のみ許可する
-
-今回の Tool は分析用途であるため、  
-Agent から実行可能な SQL を `SELECT` に限定する
-
-例えば Lambda 側で SQL を検証し、 `SELECT` 以外の場合はエラーとする
-
-``` python
-if not sql.lstrip().upper().startswith("SELECT"):
-    raise ValueError("Only SELECT queries are allowed")
-```
-
-これにより、  
-Agent が誤って以下のような SQL を生成した場合でも実行されない
-
-``` sql
-DELETE FROM business_insight.dim_sales_territory;
-```
-
-Tool 側にも制約を設けることで、  
-Agent のプロンプトだけに安全性を依存しない構成とする  
-
-### 3.5 Lambda 単体テスト
-
-まず Lambda コンソールから正常系を確認する
-
-``` json
+```json
 {
   "sql": "SELECT * FROM business_insight.dim_sales_territory LIMIT 3"
 }
@@ -252,9 +323,9 @@ Agent のプロンプトだけに安全性を依存しない構成とする
 
 ![Lambdaテスト](./images/07-10_lambda_test.png)
 
-実行結果は、Agent が扱いやすいよう以下のような JSON へ整形する
+Agent が扱いやすいように、Athena のレスポンスを以下のような JSON に整形する
 
-``` json
+```json
 {
   "columns": [
     "salesterritorykey",
@@ -274,9 +345,9 @@ Agent のプロンプトだけに安全性を依存しない構成とする
 
 ![Lambdaテスト結果](./images/07-11_lambda_test_result.png)
 
-続いて異常系として `DELETE` を実行する
+異常系として `DELETE` を実行する
 
-``` json
+```json
 {
   "sql": "DELETE FROM business_insight.dim_sales_territory"
 }
@@ -286,26 +357,79 @@ Agent のプロンプトだけに安全性を依存しない構成とする
 
 Lambda が以下のエラーを返すことを確認した
 
-``` text
+```text
 Only SELECT queries are allowed
 ```
 
 ![Lambdaテスト結果（異常系）](./images/07-13_lambda_test_result2.png)
 
-これにより、正常系と異常系の両方について Tool の基本動作を確認できた
+分析 Tool として不要な更新系 SQL を Lambda 側で拒否することで、  
+System Prompt だけに安全性を依存しない構成としている
 
 ---
 
 ## 4. Tool Schema
 
-### 4.1 tool-schema.json
-
 AgentCore Gateway に Lambda を Tool として登録するため、  
-Tool Schemaを作成する
+各 Tool に `tool-schema.json` を作成する
 
-今回の Tool は SQL を1つ受け取る
+### 4.1 list_database_tables
 
-``` json
+```json
+[
+  {
+    "name": "list_database_tables",
+    "description": "Returns the table names in the specified AWS Glue Data Catalog database.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "database_name": {
+          "type": "string",
+          "description": "AWS Glue Data Catalog database name."
+        }
+      },
+      "required": [
+        "database_name"
+      ]
+    }
+  }
+]
+```
+
+### 4.2 get_database_schemas
+
+```json
+[
+  {
+    "name": "get_database_schemas",
+    "description": "Returns column names and data types for multiple tables in the specified AWS Glue Data Catalog database.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "database_name": {
+          "type": "string",
+          "description": "AWS Glue Data Catalog database name."
+        },
+        "table_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Table names whose schemas should be retrieved."
+        }
+      },
+      "required": [
+        "database_name",
+        "table_names"
+      ]
+    }
+  }
+]
+```
+
+### 4.3 query_athena
+
+```json
 [
   {
     "name": "query_athena",
@@ -329,7 +453,7 @@ Tool Schemaを作成する
 `agentcore add gateway-target` で使用する Tool Schema は、  
 トップレベルを JSON Array とする必要がある
 
-``` text
+```text
 [
   { Tool Definition }
 ]
@@ -337,7 +461,7 @@ Tool Schemaを作成する
 
 Object のみを記述した場合は、以下のエラーとなる
 
-``` text
+```text
 Tool schema file must contain a JSON array
 ```
 
@@ -349,7 +473,7 @@ Tool schema file must contain a JSON array
 
 Agent と Tool の間に AgentCore Gateway を作成する
 
-``` bash
+```bash
 agentcore add gateway \
   --name BusinessInsightGateway \
   --authorizer-type NONE
@@ -359,13 +483,25 @@ agentcore add gateway \
 
 今回の検証では認証方式として `NONE` を利用する
 
-実運用時には、システム要件に応じて適切な認証・認可方式を検討する必要がある
+実運用時には、  
+システム要件に応じて適切な認証・認可方式を検討する必要がある
+
+---
 
 ### 5.2 Gateway Target の作成
 
-続いて、Athena Query Lambda を Gateway Target として登録する
+作成した各 Lambda を Gateway Target として登録する
 
-``` bash
+```text
+BusinessInsightGateway
+├── ListDatabaseTablesTarget
+├── GetDatabaseSchemasTarget
+└── AthenaQueryTarget
+```
+
+例として Athena Query Tool は以下で登録する
+
+```bash
 agentcore add gateway-target \
   --name AthenaQueryTarget \
   --type lambda-function-arn \
@@ -374,59 +510,51 @@ agentcore add gateway-target \
   --gateway BusinessInsightGateway
 ```
 
-![AgentCore Gateway Target](./images/07-17_agentcore-gateway-target.png)
+同様に、
 
-Gateway と Gateway Target は役割が異なる点に注意
+- `list_database_tables`
+- `get_database_schemas`
 
-``` text
-BusinessInsightGateway
-        │
-        │ Target登録
-        ▼
-AthenaQueryTarget
-        │
-        ▼
-query_athena
-        │
-        ▼
-Lambda
-```
+についても、それぞれ Gateway Target として登録する
 
 Gateway URL を Runtime に設定するだけでは Tool は公開されない
 
 `gateway-target` を登録することで、  
-Gateway が `query_athena` Tool を公開できるようになる
+Gateway が各 Tool を MCP Tool として公開できるようになる
+
+---
 
 ### 5.3 agentcore.json
 
 Gateway と Target を追加すると、  
-`agentcore/agentcore.json` に Gateway設定が反映される
+`agentcore/agentcore.json` に Gateway 設定が反映される
 
 概略は以下となる
 
-``` json
+```json
 {
   "agentCoreGateways": [
     {
       "name": "BusinessInsightGateway",
-      "protocolType": "None",
       "targets": [
         {
-          "name": "AthenaQueryTarget",
-          "targetType": "lambdaFunctionArn",
-          "lambdaFunctionArn": {
-            "lambdaArn": "arn:aws:lambda:ap-northeast-1:<AWS_ACCOUNT_ID>:function:<ATHENA_QUERY_FUNCTION_NAME>",
-            "toolSchemaFile": "tools/athena_query/tool-schema.json"
-          }
+          "name": "ListDatabaseTablesTarget"
+        },
+        {
+          "name": "GetDatabaseSchemasTarget"
+        },
+        {
+          "name": "AthenaQueryTarget"
         }
       ],
-      "authorizerType": "NONE",
-      "enableSemanticSearch": true,
-      "exceptionLevel": "NONE"
+      "authorizerType": "NONE"
     }
   ]
 }
 ```
+
+実際のファイルには Lambda ARN など環境固有の値が含まれるため、  
+公開リポジトリでは必要に応じてマスクしたサンプルファイルとして管理する
 
 ---
 
@@ -439,35 +567,37 @@ Strands Agent に MCP Client を設定する
 
 概念的には以下の流れとなる
 
-``` text
-create_agent()
-    │
-    ├── BedrockModel
-    │
-    ├── System Prompt
-    │
-    └── MCP Client
-            │
-            ▼
-      AgentCore Gateway
+```text
+AgentCore Runtime
+        │
+        ▼
+MCP Client
+        │
+        ▼
+AgentCore Gateway
+        │
+        ▼
+MCP Tools
 ```
 
-Runtime 起動時に Gateway へ接続し、  
-利用可能な Tool を取得して Agentに渡す
+Runtime は Gateway から Tool 一覧を取得し、  
+取得した Tool を Strands Agent に渡す
+
+---
 
 ### 6.2 Gateway URL
 
 `agentcore deploy` 後、  
 Runtime には Gateway に接続するための環境変数が設定される
 
-``` text
+```text
 AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_URL
 AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_AUTH_TYPE
 ```
 
-例:
+例
 
-``` text
+```text
 AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_URL=
 https://<GATEWAY_NAME>.gateway.bedrock-agentcore.ap-northeast-1.amazonaws.com/mcp
 
@@ -476,23 +606,23 @@ AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_AUTH_TYPE=NONE
 
 Runtime はこの URL を利用して MCP 経由で Gateway へ接続する
 
+---
+
 ### 6.3 Runtime の再デプロイ
 
 Gateway / Target の設定と Runtime 側の MCP 対応が完了したら、  
 Runtime を再デプロイする
 
-``` bash
+```bash
 agentcore deploy
 ```
 
-今回の構成では、`agentcore deploy` によって  
-Runtime に Gateway 関連の環境変数が設定された
-
-そのため、Gateway URL を `update-agent-runtime` で個別に設定する必要はない
+今回の構成では `agentcore deploy` によって、  
+Runtime に Gateway 関連の環境変数が自動設定された
 
 最終的なデプロイの流れは以下となる
 
-``` text
+```text
 agentcore add gateway
         │
         ▼
@@ -511,20 +641,22 @@ agentcore deploy
 Runtimeへ Gateway URL / Auth Type 設定
 ```
 
+---
+
 ### 6.4 Runtime 設定の確認
 
 Runtime の設定は AWS CLI から確認できる
 
-``` bash
+```bash
 aws bedrock-agentcore-control get-agent-runtime \
   --agent-runtime-id <AGENT_RUNTIME_ID> \
   --profile <AWS_PROFILE>
 ```
 
 以下のように Gateway の環境変数が設定されていれば、  
-Runtime側の接続設定が反映されている
+Runtime 側の接続設定が反映されている
 
-``` json
+```json
 {
   "environmentVariables": {
     "AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_AUTH_TYPE": "NONE",
@@ -537,12 +669,12 @@ Runtime側の接続設定が反映されている
 
 ## 7. MCP Tool の取得確認
 
-Runtime を起動すると、MCP Client が AgentCore Gateway に接続する
+Runtime を起動すると、  
+MCP Client が AgentCore Gateway に接続する
 
-CloudWatch Logs では以下のように  
-Gateway の `/mcp` エンドポイントへの通信を確認できた
+CloudWatch Logs では以下のように Gateway の `/mcp` エンドポイントへの通信を確認できる
 
-``` text
+```text
 HTTP Request:
 POST https://<GATEWAY_NAME>.gateway.bedrock-agentcore.ap-northeast-1.amazonaws.com/mcp
 
@@ -550,73 +682,153 @@ HTTP/1.1 200 OK
 ```
 
 MCP のプロトコルネゴシエーション後、  
-Gateway から利用可能な Tool が返却される
+Gateway から利用可能な Tool 一覧を取得する
 
-``` text
-['AthenaQueryTarget___query_athena']
+例
+
+```text
+[
+  'ListDatabaseTablesTarget___list_database_tables',
+  'GetDatabaseSchemasTarget___get_database_schemas',
+  'AthenaQueryTarget___query_athena'
+]
 ```
 
-Tool 名は以下のような形で公開される
+Tool 名は以下の形式で公開される
 
-``` text
+```text
 <Target Name>___<Tool Name>
 ```
 
-今回の場合は、
+これにより、
 
-``` text
-AthenaQueryTarget
-        +
-query_athena
-        ↓
-AthenaQueryTarget___query_athena
-```
-
-となり、  
-
-``` text
+```text
 Runtime
   ↓
 MCP Client
   ↓
 AgentCore Gateway
   ↓
-AthenaQueryTarget
-  ↓
-query_athena
+3つのMCP Tool
 ```
 
-までの接続を確認できた
+までの接続を確認できる
 
 ---
 
 ## 8. E2E 検証
 
-### 8.1 自然言語による分析
+### 8.1 System Prompt
 
-最後に Runtime に自然言語で分析を依頼する
+現在は System Prompt にデータベース名のみを設定する
 
-``` bash
+```text
+business_insight
+```
+
+テーブル名やカラム名は固定せず、  
+Agent が Tool を利用して調べる
+
+Tool 利用の流れとして、
+
+```text
+1. list_database_tables
+2. get_database_schemas
+3. query_athena
+```
+
+を設定する
+
+これにより、  
+System Prompt にデータスキーマを固定する方式から、  
+Agent 自身が必要な情報を取得する方式へ変更した
+
+---
+
+### 8.2 自然言語による分析
+
+Runtime に以下の質問を送信する
+
+```bash
 agentcore invoke \
   --runtime BusinessInsightAgent \
   "金曜日の国別売上を教えて"
 ```
 
-Agent は質問内容から、
+Agent は質問を受け取ると、  
+販売データを分析するために必要な情報を Tool から取得する
 
--   売上金額
--   販売地域
--   曜日
+概念的な処理は以下となる
 
-が必要であると判断し、Athena Query Tool を利用する
+```text
+「金曜日の国別売上を教えて」
+        │
+        ▼
+Agent
+        │
+        │ テーブル一覧を確認
+        ▼
+list_database_tables
+        │
+        ▼
+fact_internet_sales
+dim_date
+dim_sales_territory
+...
+        │
+        ▼
+Agent
+        │
+        │ 必要なテーブルを選択
+        ▼
+get_database_schemas
+        │
+        ▼
+Column / Data Type
+        │
+        ▼
+Agent
+        │
+        │ SQL生成
+        ▼
+query_athena
+        │
+        ▼
+Amazon Athena
+        │
+        ▼
+Query Result
+        │
+        ▼
+Agent
+        │
+        ▼
+自然言語による回答
+```
+
+Agent は以下のように回答を行う  
 
 ![Athena Query Toolを利用した回答](./images/07-15_agent_answer.png)
 
-### 8.2 生成する SQL
+これにより、  
+**Agent が自らテーブルを発見し、スキーマを調査してから SQL を生成するフロー** を構築できた
 
-今回の分析では以下の SQL に相当する処理が必要となる
+---
 
-``` sql
+### 8.3 データ型を考慮した SQL
+
+今回の Glue Table では `salesamount` が `string` として定義されている
+
+Agent は `get_database_schemas` からデータ型を取得することで、  
+集計時には `DECIMAL` への変換が必要であることを判断できる
+
+```sql
+SUM(CAST(f.salesamount AS DECIMAL(18, 4)))
+```
+
+最終的には以下に相当する SQL で分析を行う
+
+```sql
 SELECT
     st.salesterritorycountry AS country,
     SUM(CAST(f.salesamount AS DECIMAL(18, 4))) AS total_sales
@@ -633,90 +845,46 @@ ORDER BY
     total_sales DESC;
 ```
 
-Athena コンソールから同じ条件で実行し、  
-国別の金曜日の売上を取得できることを確認した
+Athena で集計結果を取得し、  
+Agent が自然言語による分析結果を返却できることを確認した
 
 ![Athena 実行結果](./images/07-16_athena_result.png)
-
-### 8.3 E2E の処理フロー
-
-今回の検証によって、以下の一連の処理が動作することを確認できた
-
-``` text
-「金曜日の国別売上を教えて」
-        │
-        ▼
-Strands Agent
-        │
-        │ SQL生成
-        ▼
-AthenaQueryTarget___query_athena
-        │
-        ▼
-AgentCore Gateway
-        │
-        ▼
-Lambda
-        │
-        │ start_query_execution()
-        ▼
-Amazon Athena
-        │
-        │ Query Result
-        ▼
-Lambda
-        │
-        │ JSON
-        ▼
-Agent
-        │
-        │ 分析・整形
-        ▼
-自然言語による回答
-```
-
-これにより、  
-**自然言語から Athena の分析結果を取得する最初の E2Eフロー** を構築できた
 
 ---
 
 ## 9. トラブルシューティング
-
-今回の実装ではいくつかの問題が発生した
-
-これらは AgentCore Gateway / Tool を実装するうえで重要なポイントとなる
 
 ### 9.1 Lambda Asset のパス
 
 CDK で Lambda を作成した際、  
 `lambda.Code.fromAsset()` の相対パスが想定と異なる場所を参照した
 
-``` text
+```text
 Cannot find asset at .../tools/athena_query
 ```
 
-CDK の Asset Path は、  
-単純に現在のシェルの `pwd` だけを基準に考えるのではなく、  
-CDKアプリケーションから実際にどのパスへ解決されるかを確認する必要がある
+Asset が空の場合は Lambda 作成時に以下のエラーとなる場合もある
 
-Asset が空の場合は Lambda 作成時に以下のエラーになる場合もある
-
-``` text
+```text
 Uploaded file must be a non-empty zip
 ```
 
+CDK から見た Asset Path を正しく設定する必要がある
+
+---
+
 ### 9.2 Tool Schema は JSON Array
 
-最初は Tool Schema を単一 Object として定義していたため、  
+Tool Schema を単一 Object として定義した場合、  
 Gateway Target の追加時に以下のエラーとなった
 
-``` text
+```text
 Tool schema file must contain a JSON array
 ```
 
-以下の形式に修正する
+以下のようにトップレベルを Array とする必要がある
 
-``` json
+```json
 [
   {
     "name": "query_athena"
@@ -724,109 +892,82 @@ Tool schema file must contain a JSON array
 ]
 ```
 
+---
+
 ### 9.3 Gateway URL の手動設定
 
 当初は Runtime に Gateway URL を設定するため、  
 AWS CLI の `update-agent-runtime` を利用した
 
-しかし `update-agent-runtime` では環境変数だけではなく、  
-Runtime Artifact、IAM Role、Network Configuration など既存設定も必要となる
+しかし `update-agent-runtime` では環境変数だけではなく、
 
-例えば以下のようなエラーが発生した
+- Runtime Artifact
+- IAM Role
+- Network Configuration
 
-``` text
-the following arguments are required:
---agent-runtime-artifact, --role-arn
-```
+など既存設定も必要となる
 
-さらに Network Configuration が不足すると、
+最終的には `agentcore deploy` によって、
 
-``` text
-NetworkConfiguration is required
-```
-
-となる
-
-最終的には `agentcore deploy` によって  
-以下が Runtime に自動設定されることを確認した
-
-``` text
+```text
 AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_URL
 AGENTCORE_GATEWAY_BUSINESSINSIGHTGATEWAY_AUTH_TYPE
 ```
 
-そのため、
-通常のデプロイフローでは Gateway URL の手動更新は不要となった
+が Runtime に自動設定されることを確認した
+
+そのため、通常のデプロイフローでは Gateway URL の手動更新は不要となった
+
+---
 
 ### 9.4 Runtime initialization timeout
 
-MCP Client の接続処理を Runtime 初期化時に実行した際、  
-一時的に以下のエラーが発生した
+Runtime の更新時、一時的に以下のエラーが発生した
 
-``` text
+```text
 Runtime initialization time exceeded.
 Please make sure that initialization completes in 30s.
 ```
 
-Runtime 起動時には、
+CloudWatch Logs を確認し、
 
--   AWS SDK 初期化
--   Bedrock Model 初期化
--   MCP Client 初期化
--   Gateway 接続
--   Tool 一覧取得
--   Strands Agent 初期化
+- Runtime の初期化
+- MCP Client の初期化
+- Gateway 接続
+- Tool 一覧取得
 
-など複数の処理が発生する
+のどこまで到達しているかを確認することで切り分けを行った
 
-CloudWatch Logs を確認し、  
-どの処理まで到達しているかを追跡することが重要となる
+最終的には Gateway への接続に成功し、  
+Tool 一覧を取得できることを確認した
 
-最終的には Gateway への接続が成功し、 以下の Tool を取得できた
-
-``` text
-['AthenaQueryTarget___query_athena']
-```
+---
 
 ### 9.5 salesamount のデータ型
 
-最初の E2E 実行では、 Agent が `salesamount` に対して
-そのまま `SUM()` を実行したため Athena で失敗した
+最初の E2E 実行では、Agent が `salesamount` に対してそのまま `SUM()` を実行したため Athena で失敗した
 
-``` text
+```text
 FUNCTION_NOT_FOUND:
 Unexpected parameters (varchar) for function sum
 ```
 
-現在の Glue Table では `salesamount` が `string` として定義されている
+現在の Glue Table では `salesamount` が `string` として定義されているため、
 
-そのため以下では集計できない
-
-``` sql
+```sql
 SUM(f.salesamount)
 ```
+
+では集計できない
 
 `DECIMAL` へ変換してから集計する必要がある
 
-``` sql
+```sql
 SUM(CAST(f.salesamount AS DECIMAL(18, 4)))
 ```
 
-今回の E2E 検証では、  
-Agent にデータ型のルールを与えることで正しい SQL を生成できることを確認した
-
-一方で、この対応は現在のデータ構造に依存している
-
-今後スタースキーマ化する際には、  
-`SalesAmount` 自体を `DECIMAL` として定義することで、
-
-``` sql
-SUM(f.salesamount)
-```
-
-のような単純な SQL で分析できるようにする
-
-これは **AI Agent が扱いやすいデータ構造・データ型を設計する重要性** を示す例となった
+この問題をきっかけに、  
+Text2SQL ではテーブル構造だけでなく **データ型の分かりやすさも重要**であることを確認できた
 
 ---
 
@@ -834,37 +975,39 @@ SUM(f.salesamount)
 
 本章では以下を実装・検証した
 
--   Athena Query Lambda の作成
--   Athena の非同期クエリ実行
--   Athena Query Result の JSON 変換
--   `SELECT` のみ許可する SQL ガード
--   Lambda の正常系・異常系テスト
--   Tool Schema の作成
--   AgentCore Gateway の作成
--   AthenaQueryTarget の登録
--   Runtime から Gateway への MCP 接続
--   Gateway から Tool 一覧を取得
--   Agent による `query_athena` の呼び出し
--   自然言語から Athena 分析までの E2E 検証
+- Athena Query Lambda の作成
+- `SELECT` のみ許可する SQL ガード
+- Glue Table 一覧取得 Tool の作成
+- Glue Schema 取得 Tool の作成
+- 複数テーブルのスキーマ一括取得
+- Tool Schema の作成
+- AgentCore Gateway の作成
+- 3つの Gateway Target の登録
+- Runtime から Gateway への MCP 接続
+- Gateway から MCP Tool 一覧を取得
+- Agent による Tool の利用
+- テーブル一覧 → スキーマ取得 → SQL実行の分析フロー
+- 自然言語から Athena 分析までの E2E 検証
 
 最終的に以下のフローを構築できた
 
-``` text
+```text
 Natural Language
         │
         ▼
 AgentCore Runtime
         │
-        │ Text2SQL
         ▼
-AgentCore Gateway
-        │
-        │ MCP Tool
-        ▼
-AthenaQueryTarget
+list_database_tables
         │
         ▼
-Lambda
+get_database_schemas
+        │
+        ▼
+Text2SQL
+        │
+        ▼
+query_athena
         │
         ▼
 Amazon Athena
@@ -879,94 +1022,69 @@ Agent
 Business Insight
 ```
 
-また今回の検証では、  
-Tool を接続するだけでは高精度な Text2SQL は実現できず、
+これにより、  
+Agent にテーブル名やカラム名を固定で与えなくても、  
+**Agent 自身がデータ構造を確認したうえで SQL を生成・実行できる構成**となった
 
--   テーブル構造
--   JOIN Key
--   カラムの意味
--   データ型
--   SQL 制約
-
-などの情報を Agent が正しく理解できることが重要であると分かった
+一方で、現在の Glue Data Catalog から取得できる情報だけでは、  
+テーブル間の JOIN 関係を明示的に表現できないという課題も残る
 
 ---
 
 ## 11. 今後やること
 
-現在は E2E 検証のため、  
-Agent が SQL を生成するために必要なスキーマ情報を System Prompt から与えている
+次のステップでは、  
+Amazon Bedrock AgentCore Observability を利用して Agent の実行フローを可視化する
 
-しかし、テーブルやカラムが増えるたびに System Prompt を更新する方式では、  
-データ基盤の変更に追従しにくい
+具体的には、
 
-次のステップでは、
+- どの Tool を選択したか
+- どの順序で Tool を実行したか
+- Tool にどのような入力を渡したか
+- どの SQL を生成したか
+- Tool の実行時間
+- エラーや再試行
 
-``` text
-get_database_schema
-```
+などを確認する
 
-Tool を実装し、  
-Agent自身が分析に必要なデータベーススキーマを取得できる構成を検討する
-
-``` text
-User
-  │
-  ▼
-Agent
-  │
-  │ Schemaが必要
-  ▼
-get_database_schema
-  │
-  ▼
-Glue Data Catalog
-  │
-  ▼
-Table / Column / Data Type
-  │
-  ▼
-Agent
-  │
-  │ SQL生成
-  ▼
+```text
+User Request
+     │
+     ▼
+list_database_tables
+     │
+     ▼
+get_database_schemas
+     │
+     ▼
 query_athena
-  │
-  ▼
-Athena
+     │
+     ▼
+Final Response
 ```
 
-これにより、
+この Tool Call の実行トレースを取得できれば、  
+Agent がどのようにデータ分析を進めているかを観測しやすくなる
 
-``` text
-System Prompt にスキーマを固定
-```
+さらに最終的には、
 
-する方式から、
-
-``` text
-Agent が必要なスキーマを Tool から取得
-```
-
-する方式へ移行する
-
-さらに最終的には前章で検討した、
-
-1.  現在のデータ構造
-2.  スタースキーマ化したデータ構造
+1. 現在のデータ構造
+2. スタースキーマ化したデータ構造
 
 に対して同じ自然言語の分析条件を与え、
 
--   Tool の利用方法
--   生成 SQL
--   JOIN 数
--   SQL エラー
--   分析結果
--   Agent の回答精度
+- Tool 呼び出し回数
+- JOIN 数
+- 生成 SQL
+- SQL エラー
+- 再試行
+- 実行時間
+- 分析結果
+- Agent の回答精度
 
-にどのような差が出るかを比較する
+を比較する
 
 これにより、  
-**AI Agent にとって扱いやすいデータ構造とは何か** を実際の Text2SQL を通して検証する
+**AI Agent にとって扱いやすいデータ構造とは何か** を Text2SQL と Observability の両面から検証する
 
 ---
