@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.agentcore.aws.dev/v1/agentcore.json",
+  "name": "businessInsightAgent",
+  "version": 1,
+  "managedBy": "CDK",
+  "runtimes": [
+    {
+      "name": "BusinessInsightAgent",
+      "build": "CodeZip",
+      "entrypoint": "runtime.py",
+      "codeLocation": "agent/",
+      "runtimeVersion": "PYTHON_3_14",
+      "networkMode": "PUBLIC",
+      "protocol": "HTTP"
+    }
+  ],
+  "memories": [],
+  "knowledgeBases": [],
+  "credentials": [],
+  "evaluators": [],
+  "onlineEvalConfigs": [],
+  "agentCoreGateways": [
+    {
+      "name": "BusinessInsightGateway",
+      "protocolType": "None",
+      "description": "Gateway for BusinessInsightGateway",
+      "targets": [
+        {
+          "name": "AthenaQueryTarget",
+          "targetType": "lambdaFunctionArn",
+          "lambdaFunctionArn": {
+            "lambdaArn": "arn:aws:lambda:ap-northeast-1:XXXXXXXXXXXX:function:XXXXXXXXXXXX",
+            "toolSchemaFile": "tools/athena_query/tool-schema.json"
+          }
+        }
+      ],
+      "authorizerType": "NONE",
+      "enableSemanticSearch": true,
+      "exceptionLevel": "NONE"
+    }
+  ],
+  "policyEngines": [],
+  "configBundles": [],
+  "abTests": [],
+  "harnesses": [],
+  "httpGateways": []
+}

@@ -15,6 +15,7 @@ __pycache__/
 .command
 
 agentcore/aws-targets.json
+agentcore/agentcore.json
 agentcore/.env.local
 agentcore/.cli
 
@@ -22,3 +23,4 @@ agentcore/.cli
 agentcore/.cache/
 
 .DS_Store
+mydata
