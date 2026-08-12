@@ -522,6 +522,8 @@ Gateway URL を Runtime に設定するだけでは Tool は公開されない
 `gateway-target` を登録することで、  
 Gateway が各 Tool を MCP Tool として公開できるようになる
 
+![AgentCore Gateway Target](./images/07-22_agentcore_gateway_target.png)
+
 ---
 
 ### 5.3 agentcore.json
