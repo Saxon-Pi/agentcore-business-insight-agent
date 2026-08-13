@@ -1,13 +1,14 @@
 <!-- omit in toc -->
 # AgentCore Business Insight Agent
 
-> **現在の進捗（2026/08/11）**
+> **現在の進捗（2026/08/13）**
 >
 > ✅ AgentCore Runtime  
 > ✅ FastAPI REST API  
 > ✅ FastAPI × AgentCore Runtime  
 > ✅ AgentCore Gateway  
-> ⏳ AgentCore Observability（次回実装予定）  
+> ✅ AgentCore Observability  
+> ⏳ AdventureWorksDW のスタースキーマ化（次回実装予定）  
 
 ---
 
@@ -37,10 +38,13 @@ AgentCore の各機能を段階的に導入し、以下の内容を理解する�
   - [Phase 1：AgentCore Runtime](#phase-1agentcore-runtime)
   - [Phase 2：FastAPI REST API](#phase-2fastapi-rest-api)
   - [Phase 3：FastAPI × AgentCore Runtime](#phase-3fastapi--agentcore-runtime)
-  - [Phase 4：AgentCore Gateway・分析 Tool](#phase-4agentcore-gateway分析-tool)
-  - [Phase 5：Memory・認証・認可](#phase-5memory認証認可)
-  - [Phase 6：分析・可視化](#phase-6分析可視化)
-  - [Phase 7：運用・品質改善](#phase-7運用品質改善)
+  - [Phase 4：Athena Data Platform](#phase-4athena-data-platform)
+  - [Phase 5：AgentCore Gateway・分析 Tool](#phase-5agentcore-gateway分析-tool)
+  - [Phase 6：AgentCore Observability](#phase-6agentcore-observability)
+  - [Phase 7：AdventureWorksDW スタースキーマ化・Text2SQL 比較](#phase-7adventureworksdw-スタースキーマ化text2sql-比較)
+  - [Phase 8：Memory・認証・認可](#phase-8memory認証認可)
+  - [Phase 9：分析・可視化](#phase-9分析可視化)
+  - [Phase 10：評価・品質改善](#phase-10評価品質改善)
 - [最終目標](#最終目標)
 
 ---
@@ -142,6 +146,8 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 | 06 | [FastAPI × AgentCore Runtime](docs/06_AgentCore_Integration.md) | AgentCore Runtime との連携、継続会話、セッション分離、例外処理 |
 | 07 | [Athena Data Platform](docs/07_Athena_Data_Platform.md) | S3、Glue Data Catalog、Athena による販売データ分析基盤の構築と JOIN・集計クエリの検証 |
 | 08 | [AgentCore Gateway & Tools](docs/08_AgentCore_Gateway.md) | AgentCore Gateway と MCP Tool の構築、Glue・Athena Tool の実装、Agent からの Tool 利用検証 |
+| 09 | [AgentCore Observability⁠](docs/09_AgentCore_Observability.md) | AgentCore Observability を有効化し、自然言語の指示から Tool 選択・Athena クエリ実行・最終回答までの Agent の動作をトレースして分析 |
+
 
 ---
 
@@ -176,32 +182,62 @@ AgentCore から自然言語で問い合わせを行う仕組みにする予定
 - [x] 異なる Session ID による会話の分離を確認する
 - [x] AgentCore Runtime 呼び出し時の例外処理を実装する
 
-## Phase 4：AgentCore Gateway・分析 Tool
+## Phase 4：Athena Data Platform
+
+- [x] AdventureWorksDW の販売データを S3 に配置する
+- [x] Glue Data Catalog にテーブルを作成する
+- [x] Athena から販売データを参照する
+- [x] JOIN・集計クエリを実行して分析できることを確認する
+
+## Phase 5：AgentCore Gateway・分析 Tool
 
 - [x] AgentCore Gateway を導入する
 - [x] MCP の仕組みを理解する
-- [x] Athena 分析 Tool を実装する
-- [x] AI Agent から販売データを取得する
+- [x] Glue Data Catalog を参照する Tool を実装する
+- [x] Athena にクエリを実行する Tool を実装する
+- [x] AI Agent から Tool を利用して販売データを分析する
 
-## Phase 5：Memory・認証・認可
+## Phase 6：AgentCore Observability
+
+- [x] AgentCore Observability を有効化する
+- [x] AgentCore Runtime の実行 Trace を確認する
+- [x] Agent が利用した Tool を確認する
+- [x] Tool Call の順序を確認する
+- [x] 自然言語の指示から Athena 分析までの E2E フローを追跡する
+- [x] Text2SQL 比較検証に利用できる観測環境を構築する
+
+## Phase 7：AdventureWorksDW スタースキーマ化・Text2SQL 比較
+
+- [ ] 現在の AdventureWorksDW のテーブル構造を整理する
+- [ ] Business Insight Agent の分析要件を整理する
+- [ ] Fact / Dimension を設計する
+- [ ] AdventureWorksDW をスタースキーマ化する
+- [ ] S3 / Glue Data Catalog / Athena にスタースキーマを構築する
+- [ ] Athena からスタースキーマを利用した分析を実行する
+- [ ] スタースキーマ化前と同一の自然言語プロンプトで Agent を実行する
+- [ ] Observability の Trace を取得する
+- [ ] Tool Call・生成 SQL・正確性・Latency を比較する
+- [ ] スタースキーマ化が Text2SQL に与える影響を整理する
+
+## Phase 8：Memory・認証・認可
 
 - [ ] AgentCore Memory を導入する
 - [ ] ユーザーごとの分析設定を保持する
 - [ ] Identity を導入する
 - [ ] Policy により利用可能な Tool と操作を制御する
 
-## Phase 6：分析・可視化
+## Phase 9：分析・可視化
 
 - [ ] Code Interpreter を導入する
 - [ ] データ集計を実行する
 - [ ] グラフを生成する
 - [ ] 分析結果を可視化する
 
-## Phase 7：運用・品質改善
+## Phase 10：評価・品質改善
 
-- [ ] Observability を導入する
-- [ ] Agent の実行状況と推論過程を可視化する
 - [ ] Evaluations を導入する
+- [ ] Agent の回答品質を評価する
+- [ ] Text2SQL の精度を評価する
 - [ ] Agent の品質を継続的に評価・改善する
 
 ---

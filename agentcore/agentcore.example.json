@@ -32,6 +32,22 @@
             "lambdaArn": "arn:aws:lambda:ap-northeast-1:XXXXXXXXXXXX:function:XXXXXXXXXXXX",
             "toolSchemaFile": "tools/athena_query/tool-schema.json"
           }
+        },
+        {
+          "name": "ListDatabaseTablesTarget",
+          "targetType": "lambdaFunctionArn",
+          "lambdaFunctionArn": {
+            "lambdaArn": "arn:aws:lambda:ap-northeast-1:XXXXXXXXXXXX:function:XXXXXXXXXXXX",
+            "toolSchemaFile": "tools/list_database_tables/tool-schema.json"
+          }
+        },
+        {
+          "name": "GetDatabaseSchemasTarget",
+          "targetType": "lambdaFunctionArn",
+          "lambdaFunctionArn": {
+            "lambdaArn": "arn:aws:lambda:ap-northeast-1:XXXXXXXXXXXX:function:XXXXXXXXXXXX",
+            "toolSchemaFile": "tools/get_database_schemas/tool-schema.json"
+          }
         }
       ],
       "authorizerType": "NONE",
