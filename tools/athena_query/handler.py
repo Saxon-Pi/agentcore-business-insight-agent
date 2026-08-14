@@ -20,10 +20,27 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         raise ValueError("sql is required")
 
     normalized_sql = sql.strip()
-
-    # 読み取り専用 Tool とするため SELECT のみ許可
-    if not normalized_sql.lower().startswith("select"):
+    lower_sql = normalized_sql.lower()
+    
+    # SELECT または CTE から始まるクエリのみ許可
+    if not lower_sql.startswith(("select", "with")):
         raise ValueError("Only SELECT queries are allowed")
+    
+    # 読み取り専用 Tool とするため更新系SQL を拒否
+    forbidden_keywords = (
+        "insert",
+        "update",
+        "delete",
+        "drop",
+        "alter",
+        "create",
+        "truncate",
+        "merge",
+        "unload",
+    )
+
+    if any(keyword in lower_sql for keyword in forbidden_keywords):
+        raise ValueError("Only read-only queries are allowed")
 
     response = athena.start_query_execution(
         QueryString=normalized_sql,
