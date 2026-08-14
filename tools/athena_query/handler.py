@@ -1,6 +1,7 @@
 import os
 import time
 from typing import Any
+import re
 
 import boto3
 
@@ -10,6 +11,28 @@ ATHENA_WORKGROUP = os.environ["ATHENA_WORKGROUP"]
 
 athena = boto3.client("athena")
 
+def _remove_leading_comments(sql: str) -> str:
+    """AIが生成するSQL先頭のコメントを除去する"""
+
+    sql = sql.strip()
+
+    while True:
+        # -- line comment
+        if sql.startswith("--"):
+            _, _, sql = sql.partition("\n")
+            sql = sql.strip()
+            continue
+
+        # /* block comment */
+        if sql.startswith("/*"):
+            end = sql.find("*/")
+            if end == -1:
+                raise ValueError("Invalid SQL comment")
+
+            sql = sql[end + 2:].strip()
+            continue
+
+        return sql
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     """Athena に SELECT クエリを実行し、結果を返す"""
@@ -21,9 +44,23 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
 
     normalized_sql = sql.strip()
 
-    # 読み取り専用 Tool とするため SELECT のみ許可
-    if not normalized_sql.lower().startswith("select"):
+    validation_sql = _remove_leading_comments(normalized_sql)
+
+    lower_sql = validation_sql.lower()
+
+    # SELECT または CTE から始まるクエリのみ許可
+    if not lower_sql.startswith(("select", "with")):
         raise ValueError("Only SELECT queries are allowed")
+
+    # 読み取り専用 Tool とするため更新系 SQL を拒否
+    # "fulldatealternatekey" の "alter" 等で誤検知しないよう re の単語境界 \b を使用
+    forbidden_pattern = re.compile(
+        r"\b(insert|update|delete|drop|alter|create|truncate|merge|unload)\b",
+        re.IGNORECASE,
+    )
+
+    if forbidden_pattern.search(normalized_sql):
+        raise ValueError("Only read-only queries are allowed")
 
     response = athena.start_query_execution(
         QueryString=normalized_sql,
